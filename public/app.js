@@ -143,17 +143,17 @@
     const Daegu = window.DaeguMap;
     if (!Daegu) return;
 
-    // 1. Mini Daegu Emblem on Home Title
+    // 1. Mini Daegu Emblem on Home Title (Real GeoJSON paths)
     const emblemSvg = $('emblem-svg');
     if (emblemSvg) {
       emblemSvg.innerHTML = '';
       const palette = ['#FF5449', '#2B7FFF', '#14B87A', '#FFB020', '#efe9dc'];
       Daegu.REGIONS.forEach((r, idx) => {
-        const poly = document.createElementNS(SVG_NS, 'polygon');
-        poly.setAttribute('points', r.points);
-        poly.setAttribute('class', 'emblem-poly');
-        poly.setAttribute('fill', palette[idx % palette.length]);
-        emblemSvg.appendChild(poly);
+        const pathEl = document.createElementNS(SVG_NS, 'path');
+        pathEl.setAttribute('d', r.d);
+        pathEl.setAttribute('class', 'emblem-poly');
+        pathEl.setAttribute('fill', palette[idx % palette.length]);
+        emblemSvg.appendChild(pathEl);
       });
     }
 
@@ -169,22 +169,22 @@
         g.setAttribute('class', `region-group valid${r.defaultSpecial ? ' special-' + r.defaultSpecial : ''}`);
         g.style.cursor = 'pointer';
 
-        const poly = document.createElementNS(SVG_NS, 'polygon');
-        poly.setAttribute('points', r.points);
-        poly.setAttribute('class', 'region-poly');
-        g.appendChild(poly);
+        const pathEl = document.createElementNS(SVG_NS, 'path');
+        pathEl.setAttribute('d', r.d);
+        pathEl.setAttribute('class', 'region-poly');
+        g.appendChild(pathEl);
 
         const label = document.createElementNS(SVG_NS, 'text');
         label.setAttribute('x', String(r.cx));
-        label.setAttribute('y', String(r.defaultSpecial ? r.cy + 10 : r.cy));
+        label.setAttribute('y', String(r.defaultSpecial ? r.cy + 7 : r.cy));
         label.setAttribute('class', 'region-label');
-        label.textContent = r.name;
+        label.textContent = r.name.split('·')[0];
         g.appendChild(label);
 
         if (r.defaultSpecial) {
           const ic = document.createElementNS(SVG_NS, 'text');
           ic.setAttribute('x', String(r.cx));
-          ic.setAttribute('y', String(r.cy - 10));
+          ic.setAttribute('y', String(r.cy - 7));
           ic.setAttribute('class', 'region-icon');
           ic.textContent = r.defaultSpecial === 'gold' ? '★' : r.defaultSpecial === 'bomb' ? '💣' : '❓';
           g.appendChild(ic);
@@ -193,7 +193,7 @@
         g.addEventListener('click', () => {
           const col = demoColors[colorStep % demoColors.length];
           colorStep++;
-          poly.style.fill = col;
+          pathEl.style.fill = col;
           g.classList.add('owned');
           g.classList.remove('region-pop');
           void g.getBoundingClientRect();
@@ -923,11 +923,11 @@
 
       g.setAttribute('class', classes.join(' '));
 
-      const poly = document.createElementNS(SVG_NS, 'polygon');
-      poly.setAttribute('points', meta.points);
-      poly.setAttribute('class', 'region-poly');
-      if (cell.owner >= 0) poly.style.fill = PLAYER_THEMES[cell.owner].color;
-      g.appendChild(poly);
+      const pathEl = document.createElementNS(SVG_NS, 'path');
+      pathEl.setAttribute('d', meta.d);
+      pathEl.setAttribute('class', 'region-poly');
+      if (cell.owner >= 0) pathEl.style.fill = PLAYER_THEMES[cell.owner].color;
+      g.appendChild(pathEl);
 
       const iconChar = cell.base
         ? '👑'
@@ -942,7 +942,7 @@
       if (iconChar) {
         const ic = document.createElementNS(SVG_NS, 'text');
         ic.setAttribute('x', String(meta.cx));
-        ic.setAttribute('y', String(meta.cy - 10));
+        ic.setAttribute('y', String(meta.cy - 7));
         ic.setAttribute('class', 'region-icon');
         ic.textContent = iconChar;
         g.appendChild(ic);
@@ -950,9 +950,9 @@
 
       const label = document.createElementNS(SVG_NS, 'text');
       label.setAttribute('x', String(meta.cx));
-      label.setAttribute('y', String(iconChar ? meta.cy + 10 : meta.cy));
+      label.setAttribute('y', String(iconChar ? meta.cy + 7 : meta.cy));
       label.setAttribute('class', 'region-label');
-      label.textContent = meta.name;
+      label.textContent = meta.name.split('·')[0];
       g.appendChild(label);
 
       g.addEventListener('mouseenter', () => {

@@ -190,7 +190,7 @@ html, body {
 
 .emblem-poly {
   stroke: var(--border);
-  stroke-width: 7;
+  stroke-width: 2.5;
   stroke-linejoin: round;
 }
 
@@ -851,7 +851,7 @@ body[data-theme="dark"] .map-region-tip {
 .region-poly {
   fill: var(--tile-empty);
   stroke: var(--border);
-  stroke-width: 3.2;
+  stroke-width: 1.4;
   stroke-linejoin: round;
   transition: fill 0.22s ease, stroke 0.18s ease, stroke-width 0.18s ease;
 }
@@ -866,14 +866,14 @@ body[data-theme="dark"] .map-region-tip {
 
 .region-group.valid .region-poly {
   stroke: var(--active-color, #ff5449);
-  stroke-width: 5;
-  stroke-dasharray: 9 5;
+  stroke-width: 2.8;
+  stroke-dasharray: 6 3;
   animation: dashMarch 0.9s linear infinite;
 }
 
 .region-group.valid.enemy-valid .region-poly {
   stroke: #ffffff;
-  stroke-width: 5.5;
+  stroke-width: 3.2;
 }
 
 @keyframes dashMarch {
@@ -901,8 +901,11 @@ body[data-theme="dark"] .map-region-tip {
 
 .region-label {
   font-family: var(--font-display);
-  font-size: 13.5px;
+  font-size: 11px;
   fill: var(--ink);
+  paint-order: stroke;
+  stroke: rgba(255, 253, 249, 0.85);
+  stroke-width: 2.5px;
   text-anchor: middle;
   dominant-baseline: middle;
   pointer-events: none;
@@ -913,12 +916,12 @@ body[data-theme="dark"] .map-region-tip {
 .region-group.special-mystery .region-label {
   fill: #ffffff;
   paint-order: stroke;
-  stroke: rgba(15, 23, 42, 0.55);
-  stroke-width: 3px;
+  stroke: rgba(15, 23, 42, 0.72);
+  stroke-width: 2.8px;
 }
 
 .region-icon {
-  font-size: 16px;
+  font-size: 12.5px;
   text-anchor: middle;
   dominant-baseline: middle;
   pointer-events: none;
