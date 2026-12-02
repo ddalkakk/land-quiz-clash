@@ -5,168 +5,537 @@
     root.DaeguMap = factory();
   }
 })(typeof self !== 'undefined' ? self : this, function () {
-  // 24 authentic interlocking regions of Daegu Metropolitan City (viewBox 0 0 600 600)
-  // Carefully arranged to reflect real Daegu geography (North: Gunwi/Chilgok/Palgongsan,
-  // Center: Dongseong-ro/KNU/Dongdaegu, West: Dasa/Seongseo/Hwawon, South: Apsan/Suseongmot/Hyeonpung/Gachang)
+  // 29 real Daegu neighborhoods (동/읍/면) positioned by actual latitude/longitude (Voronoi tessellation)
   const REGIONS = [
-    {
-      id: 'gunwi', name: '군위군', gu: '군위군', desc: '2023년 대구 편입 · 최북단',
-      points: '220,18 355,14 415,62 365,108 250,104 195,62',
-      cx: 305, cy: 60, border: true, defaultSpecial: 'mystery',
-      neighbors: ['chilgok', 'palgong']
-    },
-    {
-      id: 'chilgok', name: '칠곡', gu: '북구', desc: '3호선 모노레일 북부 거점',
-      points: '150,108 250,104 285,152 248,205 162,202 128,154',
-      cx: 205, cy: 156, border: true, defaultSpecial: null,
-      neighbors: ['gunwi', 'palgong', 'chimsan', 'knu', 'dasa']
-    },
-    {
-      id: 'palgong', name: '팔공산', gu: '동구', desc: '대구 대표 명산 · 케이블카',
-      points: '250,104 365,108 452,102 486,162 418,206 318,196 285,152',
-      cx: 374, cy: 154, border: true, defaultSpecial: 'bomb',
-      neighbors: ['gunwi', 'chilgok', 'knu', 'isia', 'ansim']
-    },
-    {
-      id: 'isia', name: '이시아', gu: '동구', desc: '봉무동 · 팔공산 아래 신도시',
-      points: '318,196 418,206 434,264 356,274 316,244',
-      cx: 368, cy: 238, border: false, defaultSpecial: null,
-      neighbors: ['palgong', 'knu', 'dongdaegu', 'ansim']
-    },
-    {
-      id: 'dasa', name: '다사·세천', gu: '달성군', desc: '금호강 서쪽 · 강정보 디아크',
-      points: '52,188 128,154 162,202 152,272 82,282 38,240',
-      cx: 104, cy: 226, border: true, defaultSpecial: null,
-      neighbors: ['chilgok', 'chimsan', 'seodaegu', 'seongseo']
-    },
-    {
-      id: 'chimsan', name: '침산·노원', gu: '북구', desc: '오페라하우스 · 창조경제단지',
-      points: '162,202 248,205 246,266 184,274 152,272',
-      cx: 202, cy: 240, border: false, defaultSpecial: null,
-      neighbors: ['chilgok', 'dasa', 'seodaegu', 'knu', 'seomun', 'dongseongro']
-    },
-    {
-      id: 'knu', name: '경북대', gu: '북구', desc: '산격동 · 복현오거리 캠퍼스',
-      points: '248,205 285,152 318,196 316,244 294,274 246,266',
-      cx: 284, cy: 226, border: false, defaultSpecial: 'mystery',
-      neighbors: ['chilgok', 'palgong', 'isia', 'chimsan', 'dongseongro', 'sinam', 'dongdaegu']
-    },
-    {
-      id: 'seodaegu', name: '서대구', gu: '서구', desc: '서대구역 · 염색산단',
-      points: '152,272 184,274 214,322 158,342 122,310',
-      cx: 166, cy: 306, border: false, defaultSpecial: null,
-      neighbors: ['dasa', 'chimsan', 'seongseo', 'duryu', 'seomun']
-    },
-    {
-      id: 'seomun', name: '서문시장', gu: '중구', desc: '대구 최대 전통시장 · 야시장',
-      points: '184,274 246,266 254,322 214,322',
-      cx: 224, cy: 298, border: false, defaultSpecial: 'bomb',
-      neighbors: ['chimsan', 'seodaegu', 'duryu', 'dongseongro', 'apsan']
-    },
-    {
-      id: 'dongseongro', name: '동성로', gu: '중구', desc: '대구의 심장 · 반월당',
-      points: '246,266 294,274 308,324 254,322',
-      cx: 276, cy: 297, border: false, defaultSpecial: 'gold',
-      neighbors: ['chimsan', 'knu', 'seomun', 'sinam', 'beomeo', 'bongdeok', 'apsan']
-    },
-    {
-      id: 'sinam', name: '신암·대구역', gu: '동구', desc: '평화시장 닭똥집 골목',
-      points: '294,274 316,244 356,274 346,322 308,324',
-      cx: 325, cy: 288, border: false, defaultSpecial: null,
-      neighbors: ['knu', 'isia', 'dongseongro', 'dongdaegu', 'beomeo']
-    },
-    {
-      id: 'dongdaegu', name: '동대구역', gu: '동구', desc: 'KTX 관문 · 신세계백화점',
-      points: '356,274 434,264 446,326 392,334 346,322',
-      cx: 394, cy: 300, border: false, defaultSpecial: 'gold',
-      neighbors: ['isia', 'ansim', 'sinam', 'beomeo', 'siji']
-    },
-    {
-      id: 'ansim', name: '안심·혁신', gu: '동구', desc: '동부 관문 · 혁신도시',
-      points: '418,206 486,162 558,214 554,296 446,326 434,264',
-      cx: 492, cy: 248, border: true, defaultSpecial: null,
-      neighbors: ['palgong', 'isia', 'dongdaegu', 'siji']
-    },
-    {
-      id: 'seongseo', name: '성서·계명대', gu: '달서구', desc: '서부 거점 · 계명대 성서캠',
-      points: '38,240 82,282 152,272 122,310 158,342 126,392 52,374 28,312',
-      cx: 92, cy: 332, border: true, defaultSpecial: null,
-      neighbors: ['dasa', 'seodaegu', 'duryu', 'sangin', 'hwawon']
-    },
-    {
-      id: 'duryu', name: '두류·이월드', gu: '달서구', desc: '83타워 · 두류공원 야당',
-      points: '158,342 214,322 238,374 186,396 126,392',
-      cx: 184, cy: 366, border: false, defaultSpecial: 'bomb',
-      neighbors: ['seodaegu', 'seomun', 'seongseo', 'sangin', 'apsan']
-    },
-    {
-      id: 'apsan', name: '앞산·대명', gu: '남구', desc: '앞산 전망대 · 안지랑 곱창',
-      points: '214,322 254,322 284,384 238,374',
-      cx: 248, cy: 353, border: false, defaultSpecial: 'mystery',
-      neighbors: ['seomun', 'dongseongro', 'duryu', 'sangin', 'bongdeok', 'suseongmot']
-    },
-    {
-      id: 'bongdeok', name: '봉덕·영대병', gu: '남구', desc: '신천변 · 남구 중심',
-      points: '254,322 308,324 328,382 284,384',
-      cx: 294, cy: 355, border: false, defaultSpecial: null,
-      neighbors: ['dongseongro', 'apsan', 'beomeo', 'suseongmot']
-    },
-    {
-      id: 'beomeo', name: '범어·만촌', gu: '수성구', desc: '수성구청 · 범어네거리',
-      points: '308,324 346,322 392,334 406,396 328,382',
-      cx: 358, cy: 358, border: false, defaultSpecial: 'gold',
-      neighbors: ['dongseongro', 'sinam', 'dongdaegu', 'bongdeok', 'suseongmot', 'siji']
-    },
-    {
-      id: 'siji', name: '시지·고산', gu: '수성구', desc: '라이온즈파크 · 수성알파시티',
-      points: '392,334 446,326 554,296 544,394 468,426 406,396',
-      cx: 472, cy: 368, border: true, defaultSpecial: null,
-      neighbors: ['dongdaegu', 'ansim', 'beomeo', 'suseongmot', 'gachang']
-    },
-    {
-      id: 'sangin', name: '상인·월배', gu: '달서구', desc: '월광수변공원 · 대단지 주거',
-      points: '126,392 186,396 238,374 268,448 168,458 118,434',
-      cx: 186, cy: 422, border: false, defaultSpecial: null,
-      neighbors: ['seongseo', 'duryu', 'apsan', 'hwawon', 'hyeonpung', 'gachang']
-    },
-    {
-      id: 'suseongmot', name: '수성못', gu: '수성구', desc: '오리배 · 들안길 핫플레이스',
-      points: '284,384 328,382 406,396 388,464 294,458',
-      cx: 342, cy: 422, border: false, defaultSpecial: 'gold',
-      neighbors: ['apsan', 'bongdeok', 'beomeo', 'siji', 'gachang']
-    },
-    {
-      id: 'hwawon', name: '화원', gu: '달성군', desc: '사문진 나루터 · 낙동강변',
-      points: '52,374 126,392 118,434 168,458 112,504 42,462',
-      cx: 96, cy: 444, border: true, defaultSpecial: null,
-      neighbors: ['seongseo', 'sangin', 'hyeonpung']
-    },
-    {
-      id: 'hyeonpung', name: '현풍·테크노', gu: '달성군', desc: 'DGIST · 비슬산 남부 거점',
-      points: '112,504 168,458 268,448 286,542 186,574 96,554',
-      cx: 188, cy: 516, border: true, defaultSpecial: null,
-      neighbors: ['hwawon', 'sangin', 'gachang']
-    },
-    {
-      id: 'gachang', name: '가창', gu: '달성군', desc: '찐빵거리 · 청도 방면 계곡',
-      points: '268,448 294,458 388,464 468,426 488,504 398,566 286,542',
-      cx: 378, cy: 504, border: true, defaultSpecial: null,
-      neighbors: ['sangin', 'suseongmot', 'siji', 'hyeonpung']
-    },
-  ];
+  {
+    "id": "gunwi",
+    "name": "군위읍",
+    "gu": "군위군",
+    "desc": "2023년 대구 편입 최북단",
+    "points": "213,25 369,27 402,46 330,160 326,163 184,115",
+    "cx": 290,
+    "cy": 83,
+    "border": true,
+    "defaultSpecial": "mystery",
+    "neighbors": [
+      "palgong",
+      "chilgok",
+      "bullo"
+    ]
+  },
+  {
+    "id": "palgong",
+    "name": "팔공·공산",
+    "gu": "동구",
+    "desc": "팔공산 케이블카 · 동화사",
+    "points": "402,46 509,109 555,196 557,203 479,244 330,160",
+    "cx": 445,
+    "cy": 151,
+    "border": true,
+    "defaultSpecial": "bomb",
+    "neighbors": [
+      "gunwi",
+      "bullo",
+      "ansim"
+    ]
+  },
+  {
+    "id": "chilgok",
+    "name": "태전·칠곡",
+    "gu": "북구",
+    "desc": "3호선 모노레일 북부 거점",
+    "points": "119,218 161,184 184,115 326,163 317,200 295,232 233,269 202,270 137,246",
+    "cx": 224,
+    "cy": 198,
+    "border": true,
+    "defaultSpecial": null,
+    "neighbors": [
+      "gunwi",
+      "bullo",
+      "dasa",
+      "chimsan",
+      "sangyeok",
+      "bisan",
+      "pyeongni"
+    ]
+  },
+  {
+    "id": "bullo",
+    "name": "불로·봉무",
+    "gu": "동구",
+    "desc": "이시아폴리스 · 봉무공원",
+    "points": "382,290 370,284 317,200 326,163 330,160 479,244 477,247",
+    "cx": 385,
+    "cy": 229,
+    "border": false,
+    "defaultSpecial": null,
+    "neighbors": [
+      "gunwi",
+      "palgong",
+      "chilgok",
+      "sangyeok",
+      "sincheon",
+      "hyomok",
+      "ansim"
+    ]
+  },
+  {
+    "id": "dasa",
+    "name": "다사읍",
+    "gu": "달성군",
+    "desc": "강정보 디아크 · 대실역",
+    "points": "35,406 31,375 41,283 119,218 137,246 132,293 60,397",
+    "cx": 80,
+    "cy": 309,
+    "border": true,
+    "defaultSpecial": null,
+    "neighbors": [
+      "chilgok",
+      "pyeongni",
+      "seongseo",
+      "hwawon"
+    ]
+  },
+  {
+    "id": "chimsan",
+    "name": "침산동",
+    "gu": "북구",
+    "desc": "오페라하우스 · 삼성창조캠",
+    "points": "233,269 295,232 308,302 267,326",
+    "cx": 275,
+    "cy": 280,
+    "border": false,
+    "defaultSpecial": null,
+    "neighbors": [
+      "chilgok",
+      "sangyeok",
+      "bisan",
+      "dongseongro"
+    ]
+  },
+  {
+    "id": "sangyeok",
+    "name": "산격·복현",
+    "gu": "북구",
+    "desc": "경북대 북문 · 엑스코",
+    "points": "308,302 295,232 317,200 370,284 326,316",
+    "cx": 327,
+    "cy": 264,
+    "border": false,
+    "defaultSpecial": "mystery",
+    "neighbors": [
+      "chilgok",
+      "bullo",
+      "chimsan",
+      "dongseongro",
+      "sincheon"
+    ]
+  },
+  {
+    "id": "bisan",
+    "name": "비산동",
+    "gu": "서구",
+    "desc": "서구청 · 염색공단 인근",
+    "points": "215,339 202,270 233,269 267,326 266,334 222,346",
+    "cx": 231,
+    "cy": 308,
+    "border": false,
+    "defaultSpecial": null,
+    "neighbors": [
+      "chilgok",
+      "chimsan",
+      "pyeongni",
+      "dongseongro",
+      "gamsam",
+      "duryu"
+    ]
+  },
+  {
+    "id": "pyeongni",
+    "name": "평리동",
+    "gu": "서구",
+    "desc": "서대구역 · 서구 중심",
+    "points": "132,293 137,246 202,270 215,339 164,353",
+    "cx": 172,
+    "cy": 301,
+    "border": false,
+    "defaultSpecial": null,
+    "neighbors": [
+      "chilgok",
+      "dasa",
+      "bisan",
+      "seongseo",
+      "gamsam"
+    ]
+  },
+  {
+    "id": "dongseongro",
+    "name": "동성로",
+    "gu": "중구",
+    "desc": "반월당 · 대구의 심장",
+    "points": "278,357 266,334 267,326 308,302 326,316 326,319 290,363",
+    "cx": 294,
+    "cy": 331,
+    "border": false,
+    "defaultSpecial": "gold",
+    "neighbors": [
+      "chimsan",
+      "sangyeok",
+      "bisan",
+      "sincheon",
+      "duryu",
+      "samdeok",
+      "daemyeong"
+    ]
+  },
+  {
+    "id": "sincheon",
+    "name": "신천·동대구",
+    "gu": "동구",
+    "desc": "동대구역 KTX · 신세계",
+    "points": "326,319 326,316 370,284 382,290 387,329 343,338",
+    "cx": 360,
+    "cy": 314,
+    "border": false,
+    "defaultSpecial": "gold",
+    "neighbors": [
+      "bullo",
+      "sangyeok",
+      "dongseongro",
+      "hyomok",
+      "samdeok",
+      "beomeo"
+    ]
+  },
+  {
+    "id": "hyomok",
+    "name": "효목동",
+    "gu": "동구",
+    "desc": "망우당공원 · 아양교",
+    "points": "387,329 382,290 477,247 468,324 391,334",
+    "cx": 432,
+    "cy": 297,
+    "border": false,
+    "defaultSpecial": null,
+    "neighbors": [
+      "bullo",
+      "sincheon",
+      "ansim",
+      "beomeo",
+      "manchon"
+    ]
+  },
+  {
+    "id": "ansim",
+    "name": "안심·혁신",
+    "gu": "동구",
+    "desc": "동부 관문 · 대구혁신도시",
+    "points": "557,203 576,305 563,375 471,339 468,324 477,247 479,244",
+    "cx": 525,
+    "cy": 292,
+    "border": true,
+    "defaultSpecial": null,
+    "neighbors": [
+      "palgong",
+      "bullo",
+      "hyomok",
+      "manchon",
+      "siji"
+    ]
+  },
+  {
+    "id": "seongseo",
+    "name": "성서·이곡",
+    "gu": "달서구",
+    "desc": "계명대 성서캠 · 성서산단",
+    "points": "60,397 132,293 164,353 164,374 115,405",
+    "cx": 120,
+    "cy": 361,
+    "border": false,
+    "defaultSpecial": null,
+    "neighbors": [
+      "dasa",
+      "pyeongni",
+      "gamsam",
+      "wolseong",
+      "hwawon"
+    ]
+  },
+  {
+    "id": "gamsam",
+    "name": "감삼·죽전",
+    "gu": "달서구",
+    "desc": "죽전네거리 · 달서구 북부",
+    "points": "164,374 164,353 215,339 222,346 222,389 195,396",
+    "cx": 196,
+    "cy": 367,
+    "border": false,
+    "defaultSpecial": null,
+    "neighbors": [
+      "bisan",
+      "pyeongni",
+      "seongseo",
+      "duryu",
+      "wolseong",
+      "sangin"
+    ]
+  },
+  {
+    "id": "duryu",
+    "name": "두류동",
+    "gu": "달서구",
+    "desc": "83타워 이월드 · 두류야당",
+    "points": "222,389 222,346 266,334 278,357 231,394",
+    "cx": 245,
+    "cy": 361,
+    "border": false,
+    "defaultSpecial": "bomb",
+    "neighbors": [
+      "bisan",
+      "dongseongro",
+      "gamsam",
+      "daemyeong",
+      "sangin"
+    ]
+  },
+  {
+    "id": "samdeok",
+    "name": "삼덕·대봉",
+    "gu": "중구",
+    "desc": "김광석길 · 삼덕동 카페거리",
+    "points": "290,363 326,319 343,338 340,369 291,364",
+    "cx": 322,
+    "cy": 349,
+    "border": false,
+    "defaultSpecial": null,
+    "neighbors": [
+      "dongseongro",
+      "sincheon",
+      "beomeo",
+      "daemyeong",
+      "bongdeok"
+    ]
+  },
+  {
+    "id": "beomeo",
+    "name": "범어동",
+    "gu": "수성구",
+    "desc": "범어네거리 · 수성구청",
+    "points": "340,369 343,338 387,329 391,334 392,379 341,371",
+    "cx": 368,
+    "cy": 355,
+    "border": false,
+    "defaultSpecial": "gold",
+    "neighbors": [
+      "sincheon",
+      "hyomok",
+      "samdeok",
+      "manchon",
+      "bongdeok",
+      "hwanggeum"
+    ]
+  },
+  {
+    "id": "manchon",
+    "name": "만촌동",
+    "gu": "수성구",
+    "desc": "만촌네거리 · 인터불고",
+    "points": "392,379 391,334 468,324 471,339 447,396 394,381",
+    "cx": 429,
+    "cy": 357,
+    "border": false,
+    "defaultSpecial": null,
+    "neighbors": [
+      "hyomok",
+      "ansim",
+      "beomeo",
+      "siji",
+      "hwanggeum",
+      "jisan"
+    ]
+  },
+  {
+    "id": "siji",
+    "name": "시지·신매",
+    "gu": "수성구",
+    "desc": "라이온즈파크 · 신매광장",
+    "points": "563,375 555,415 477,481 447,396 471,339",
+    "cx": 500,
+    "cy": 403,
+    "border": true,
+    "defaultSpecial": null,
+    "neighbors": [
+      "ansim",
+      "manchon",
+      "jisan"
+    ]
+  },
+  {
+    "id": "daemyeong",
+    "name": "대명동",
+    "gu": "남구",
+    "desc": "앞산 전망대 · 안지랑 곱창",
+    "points": "231,394 278,357 290,363 291,364 294,448 279,461",
+    "cx": 270,
+    "cy": 406,
+    "border": false,
+    "defaultSpecial": "mystery",
+    "neighbors": [
+      "dongseongro",
+      "duryu",
+      "samdeok",
+      "bongdeok",
+      "sangin",
+      "gachang"
+    ]
+  },
+  {
+    "id": "bongdeok",
+    "name": "봉덕동",
+    "gu": "남구",
+    "desc": "영남대병원 · 신천변",
+    "points": "294,448 291,364 340,369 341,371 325,435",
+    "cx": 312,
+    "cy": 401,
+    "border": false,
+    "defaultSpecial": null,
+    "neighbors": [
+      "samdeok",
+      "beomeo",
+      "daemyeong",
+      "hwanggeum",
+      "gachang"
+    ]
+  },
+  {
+    "id": "hwanggeum",
+    "name": "황금·수성못",
+    "gu": "수성구",
+    "desc": "수성못 오리배 · 들안길",
+    "points": "325,435 341,371 392,379 394,381 361,438",
+    "cx": 356,
+    "cy": 404,
+    "border": false,
+    "defaultSpecial": "gold",
+    "neighbors": [
+      "beomeo",
+      "manchon",
+      "bongdeok",
+      "jisan",
+      "gachang"
+    ]
+  },
+  {
+    "id": "jisan",
+    "name": "지산·범물",
+    "gu": "수성구",
+    "desc": "3호선 종점 · 용지역",
+    "points": "477,481 447,506 361,438 394,381 447,396",
+    "cx": 422,
+    "cy": 440,
+    "border": true,
+    "defaultSpecial": null,
+    "neighbors": [
+      "manchon",
+      "siji",
+      "hwanggeum",
+      "gachang"
+    ]
+  },
+  {
+    "id": "wolseong",
+    "name": "월성·진천",
+    "gu": "달서구",
+    "desc": "월배지구 · 달서구 남서부",
+    "points": "115,405 164,374 195,396 173,465",
+    "cx": 160,
+    "cy": 414,
+    "border": false,
+    "defaultSpecial": null,
+    "neighbors": [
+      "seongseo",
+      "gamsam",
+      "sangin",
+      "hwawon"
+    ]
+  },
+  {
+    "id": "sangin",
+    "name": "상인동",
+    "gu": "달서구",
+    "desc": "월광수변공원 · 상인역",
+    "points": "241,560 228,563 189,521 173,465 195,396 222,389 231,394 279,461",
+    "cx": 223,
+    "cy": 472,
+    "border": true,
+    "defaultSpecial": "bomb",
+    "neighbors": [
+      "gamsam",
+      "duryu",
+      "daemyeong",
+      "wolseong",
+      "hwawon",
+      "gachang",
+      "hyeonpung"
+    ]
+  },
+  {
+    "id": "hwawon",
+    "name": "화원읍",
+    "gu": "달성군",
+    "desc": "사문진 나루터 · 낙동강",
+    "points": "44,476 45,467 35,406 60,397 115,405 173,465 189,521",
+    "cx": 106,
+    "cy": 455,
+    "border": true,
+    "defaultSpecial": null,
+    "neighbors": [
+      "dasa",
+      "seongseo",
+      "wolseong",
+      "sangin",
+      "hyeonpung"
+    ]
+  },
+  {
+    "id": "gachang",
+    "name": "가창면",
+    "gu": "달성군",
+    "desc": "가창 찐빵거리 · 청도 방면",
+    "points": "447,506 444,509 326,543 241,560 279,461 294,448 325,435 361,438",
+    "cx": 334,
+    "cy": 497,
+    "border": true,
+    "defaultSpecial": null,
+    "neighbors": [
+      "daemyeong",
+      "bongdeok",
+      "hwanggeum",
+      "jisan",
+      "sangin"
+    ]
+  },
+  {
+    "id": "hyeonpung",
+    "name": "현풍·유가",
+    "gu": "달성군",
+    "desc": "테크노폴리스 · DGIST · 비슬산",
+    "points": "228,563 170,575 34,571 44,476 189,521",
+    "cx": 114,
+    "cy": 536,
+    "border": true,
+    "defaultSpecial": null,
+    "neighbors": [
+      "sangin",
+      "hwawon"
+    ]
+  }
+];
 
   const REGION_MAP = {};
   REGIONS.forEach((r, idx) => {
     r.index = idx;
     REGION_MAP[r.id] = r;
-  });
-
-  // Ensure neighbor symmetry
-  REGIONS.forEach((r) => {
-    r.neighbors.forEach((nId) => {
-      const nb = REGION_MAP[nId];
-      if (nb && !nb.neighbors.includes(r.id)) nb.neighbors.push(r.id);
-    });
   });
 
   function getStartRegionIds(playerCount) {
