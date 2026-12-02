@@ -227,7 +227,10 @@
 
           <!-- Daegu Map Frame -->
           <div class="board-frame map-frame" id="board-frame">
-            <div class="map-region-tip" id="map-region-tip">대구광역시 · 인접한 구역을 터치해 확장하세요</div>
+            <div class="map-top-overlay">
+              <div class="map-region-tip" id="map-region-tip">대구광역시 · 인접한 구역을 터치해 확장하세요</div>
+              <button class="map-zoom-btn" id="btn-map-zoom" title="도심 확대 / 전체 보기">🔍 도심 확대</button>
+            </div>
             <svg viewBox="0 0 600 600" id="daegu-svg" class="daegu-svg"></svg>
             <div class="fx-layer" id="fx-layer"></div>
             <div class="reaction-layer" id="reaction-layer"></div>

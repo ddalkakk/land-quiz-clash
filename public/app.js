@@ -18,6 +18,23 @@
   let botTimer = null;
   let lastConfig = null;
   let comboCount = 0;
+  let downtownZoom = false;
+
+  const VIEW_FULL = [0, 0, 600, 600];
+  const VIEW_DOWNTOWN = [180, 125, 290, 245];
+
+  function getActiveViewBox(layerId) {
+    if (layerId === 'fx-layer' && downtownZoom) return VIEW_DOWNTOWN;
+    return VIEW_FULL;
+  }
+
+  function svgToPct(cx, cy, layerId) {
+    const [vx, vy, vw, vh] = getActiveViewBox(layerId);
+    return {
+      left: `${((cx - vx) / vw) * 100}%`,
+      top: `${((cy - vy) / vh) * 100}%`,
+    };
+  }
 
   const $ = (id) => document.getElementById(id);
   const screens = {
@@ -65,10 +82,11 @@
   function spawnShockwave(cx, cy, color, layerId = 'fx-layer') {
     const layer = $(layerId);
     if (!layer) return;
+    const pos = svgToPct(cx, cy, layerId);
     const ring = document.createElement('span');
     ring.className = 'fx-shockwave';
-    ring.style.left = `${(cx / 600) * 100}%`;
-    ring.style.top = `${(cy / 600) * 100}%`;
+    ring.style.left = pos.left;
+    ring.style.top = pos.top;
     ring.style.borderColor = color || '#ffffff';
     layer.appendChild(ring);
     setTimeout(() => ring.remove(), 580);
@@ -77,15 +95,14 @@
   function spawnRegionBurst(cx, cy, color, count = 9, layerId = 'fx-layer') {
     const layer = $(layerId);
     if (!layer) return;
-    const left = `${(cx / 600) * 100}%`;
-    const top = `${(cy / 600) * 100}%`;
+    const pos = svgToPct(cx, cy, layerId);
     for (let i = 0; i < count; i++) {
       const p = document.createElement('span');
       p.className = 'fx-particle';
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
       const dist = 24 + Math.random() * 40;
-      p.style.left = left;
-      p.style.top = top;
+      p.style.left = pos.left;
+      p.style.top = pos.top;
       p.style.background = i % 3 === 0 ? '#ffffff' : color;
       p.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
       p.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
@@ -98,11 +115,12 @@
   function spawnCallout(cx, cy, text, layerId = 'fx-layer') {
     const layer = $(layerId);
     if (!layer) return;
+    const pos = svgToPct(cx, cy, layerId);
     const el = document.createElement('div');
     el.className = 'fx-callout';
     el.textContent = text;
-    el.style.left = `${(cx / 600) * 100}%`;
-    el.style.top = `${(cy / 600) * 100}%`;
+    el.style.left = pos.left;
+    el.style.top = pos.top;
     layer.appendChild(el);
     setTimeout(() => el.remove(), 1150);
   }
@@ -157,10 +175,12 @@
       });
     }
 
-    // 2. Interactive Daegu Preview Map in "대구 지도" Tab
+    // 2. Interactive Daegu Preview Map in "대구 지도" Tab (2-layer: shapes + top labels)
     const previewSvg = $('preview-svg');
     if (previewSvg) {
       previewSvg.innerHTML = '';
+      const shapesLayer = document.createElementNS(SVG_NS, 'g');
+      const labelsLayer = document.createElementNS(SVG_NS, 'g');
       const demoColors = ['#FF5449', '#2B7FFF', '#14B87A', '#FFB020'];
       let colorStep = 0;
 
@@ -177,9 +197,10 @@
         const label = document.createElementNS(SVG_NS, 'text');
         label.setAttribute('x', String(r.cx));
         label.setAttribute('y', String(r.defaultSpecial ? r.cy + 7 : r.cy));
-        label.setAttribute('class', 'region-label');
+        const isDarkBg = r.defaultSpecial === 'bomb' || r.defaultSpecial === 'mystery';
+        label.setAttribute('class', `region-label${isDarkBg ? ' label-light' : ''}`);
         label.textContent = r.name.split('·')[0];
-        g.appendChild(label);
+        labelsLayer.appendChild(label);
 
         if (r.defaultSpecial) {
           const ic = document.createElementNS(SVG_NS, 'text');
@@ -187,13 +208,14 @@
           ic.setAttribute('y', String(r.cy - 7));
           ic.setAttribute('class', 'region-icon');
           ic.textContent = r.defaultSpecial === 'gold' ? '★' : r.defaultSpecial === 'bomb' ? '💣' : '❓';
-          g.appendChild(ic);
+          labelsLayer.appendChild(ic);
         }
 
         g.addEventListener('click', () => {
           const col = demoColors[colorStep % demoColors.length];
           colorStep++;
           pathEl.style.fill = col;
+          label.classList.add('label-light');
           g.classList.add('owned');
           g.classList.remove('region-pop');
           void g.getBoundingClientRect();
@@ -214,8 +236,10 @@
           $('preview-info-bar').textContent = `[${r.gu}] ${r.name} — ${r.desc}${spLabel}`;
         });
 
-        previewSvg.appendChild(g);
+        shapesLayer.appendChild(g);
       });
+      previewSvg.appendChild(shapesLayer);
+      previewSvg.appendChild(labelsLayer);
     }
 
     // 3. Populate Landmark Reference List in In-Game Side Tab
@@ -311,6 +335,14 @@
   $('btn-help').addEventListener('click', () => $('help-overlay').classList.remove('hidden'));
   $('btn-close-help').addEventListener('click', () => $('help-overlay').classList.add('hidden'));
   $('btn-brand-home').addEventListener('click', () => quitToHome());
+
+  $('btn-map-zoom').addEventListener('click', () => {
+    downtownZoom = !downtownZoom;
+    const vb = downtownZoom ? VIEW_DOWNTOWN : VIEW_FULL;
+    $('daegu-svg').setAttribute('viewBox', vb.join(' '));
+    $('btn-map-zoom').textContent = downtownZoom ? '🗺️ 전체 보기' : '🔍 도심 확대';
+    window.SoundFX.pop();
+  });
 
   // ---------------- Local Game Engine (Daegu Map) ----------------
   function recountLocalTiles(state) {
@@ -894,9 +926,11 @@
       logEl.appendChild(div);
     });
 
-    // Render 24 Daegu SVG Regions
+    // Render 28 Daegu SVG Regions (Layer 1: shapes, Layer 2: always-on-top labels!)
     const svg = $('daegu-svg');
     svg.innerHTML = '';
+    const shapesLayer = document.createElementNS(SVG_NS, 'g');
+    const labelsLayer = document.createElementNS(SVG_NS, 'g');
     const nextOwners = {};
     const newlyChanged = [];
 
@@ -945,15 +979,16 @@
         ic.setAttribute('y', String(meta.cy - 7));
         ic.setAttribute('class', 'region-icon');
         ic.textContent = iconChar;
-        g.appendChild(ic);
+        labelsLayer.appendChild(ic);
       }
 
+      const isLightText = cell.owner >= 0 || cell.special === 'bomb' || cell.special === 'mystery';
       const label = document.createElementNS(SVG_NS, 'text');
       label.setAttribute('x', String(meta.cx));
       label.setAttribute('y', String(iconChar ? meta.cy + 7 : meta.cy));
-      label.setAttribute('class', 'region-label');
+      label.setAttribute('class', `region-label${isLightText ? ' label-light' : ''}`);
       label.textContent = meta.name.split('·')[0];
-      g.appendChild(label);
+      labelsLayer.appendChild(label);
 
       g.addEventListener('mouseenter', () => {
         const ownerName = cell.owner >= 0 ? state.players[cell.owner].name : '빈 땅';
@@ -968,8 +1003,11 @@
         });
       }
 
-      svg.appendChild(g);
+      shapesLayer.appendChild(g);
     });
+
+    svg.appendChild(shapesLayer);
+    svg.appendChild(labelsLayer);
 
     if (newlyChanged.length > 0) {
       const first = newlyChanged[0];

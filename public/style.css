@@ -811,27 +811,56 @@ input[type="text"]:focus {
   flex-direction: column;
 }
 
-.map-region-tip {
+.map-top-overlay {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 4;
-  background: rgba(255, 253, 249, 0.92);
+  top: 9px;
+  left: 9px;
+  right: 9px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.map-region-tip {
+  background: rgba(255, 253, 249, 0.94);
   color: #1e2433;
   border: 2px solid var(--border);
   border-radius: 10px;
   padding: 4px 9px;
   font-size: 11.5px;
   font-weight: 800;
-  pointer-events: none;
-  max-width: calc(100% - 20px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.map-zoom-btn {
+  pointer-events: auto;
+  flex-shrink: 0;
+  border: 2px solid var(--border);
+  background: #ffb020;
+  color: #1e2433;
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 var(--border);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.map-zoom-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 0.5px 0 var(--border);
 }
 
 body[data-theme="dark"] .map-region-tip {
-  background: rgba(30, 36, 54, 0.92);
+  background: rgba(30, 36, 54, 0.94);
   color: #f4f1ea;
 }
 
@@ -851,7 +880,7 @@ body[data-theme="dark"] .map-region-tip {
 .region-poly {
   fill: var(--tile-empty);
   stroke: var(--border);
-  stroke-width: 1.4;
+  stroke-width: 1.8;
   stroke-linejoin: round;
   transition: fill 0.22s ease, stroke 0.18s ease, stroke-width 0.18s ease;
 }
@@ -866,14 +895,14 @@ body[data-theme="dark"] .map-region-tip {
 
 .region-group.valid .region-poly {
   stroke: var(--active-color, #ff5449);
-  stroke-width: 2.8;
-  stroke-dasharray: 6 3;
+  stroke-width: 3.2;
+  stroke-dasharray: 7 4;
   animation: dashMarch 0.9s linear infinite;
 }
 
 .region-group.valid.enemy-valid .region-poly {
   stroke: #ffffff;
-  stroke-width: 3.2;
+  stroke-width: 3.6;
 }
 
 @keyframes dashMarch {
@@ -901,27 +930,25 @@ body[data-theme="dark"] .map-region-tip {
 
 .region-label {
   font-family: var(--font-display);
-  font-size: 11px;
-  fill: var(--ink);
+  font-size: 12px;
+  fill: #1e2433;
   paint-order: stroke;
-  stroke: rgba(255, 253, 249, 0.85);
-  stroke-width: 2.5px;
+  stroke: #fffdf9;
+  stroke-width: 3.2px;
+  stroke-linejoin: round;
   text-anchor: middle;
   dominant-baseline: middle;
   pointer-events: none;
 }
 
-.region-group.owned .region-label,
-.region-group.special-bomb .region-label,
-.region-group.special-mystery .region-label {
+.region-label.label-light {
   fill: #ffffff;
-  paint-order: stroke;
-  stroke: rgba(15, 23, 42, 0.72);
-  stroke-width: 2.8px;
+  stroke: #141824;
+  stroke-width: 3.2px;
 }
 
 .region-icon {
-  font-size: 12.5px;
+  font-size: 12px;
   text-anchor: middle;
   dominant-baseline: middle;
   pointer-events: none;
