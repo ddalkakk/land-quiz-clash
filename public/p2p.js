@@ -26,6 +26,7 @@ window.P2PTransport = (function () {
 
     close() {
       if (this.room && this.room.pendingTimer) clearTimeout(this.room.pendingTimer);
+      if (this.room && this.room.marketTimer) clearInterval(this.room.marketTimer);
       if (this.hostConn) { try { this.hostConn.close(); } catch (_) {} }
       if (this.peer) { try { this.peer.destroy(); } catch (_) {} }
       this.peer = null;
@@ -168,6 +169,7 @@ window.P2PTransport = (function () {
     _serialize() {
       const r = this.room;
       const counts = r.regions ? window.DaeguMap.countTerritories(r.regions, r.players.length) : [];
+      const assets = r.regions && r.prices ? window.DaeguMap.calcAssets(r.regions, r.prices, r.players.length) : [];
       return {
         code: r.code,
         status: r.status,
@@ -178,6 +180,7 @@ window.P2PTransport = (function () {
         totalTurns: r.totalTurns,
         maxTotalTurns: r.maxTotalTurns,
         regions: r.regions,
+        prices: r.prices,
         players: r.players.map((p, idx) => ({
           index: idx,
           id: p.id,
@@ -186,6 +189,7 @@ window.P2PTransport = (function () {
           color: PLAYER_THEMES[idx].color,
           emoji: PLAYER_THEMES[idx].emoji,
           tiles: counts[idx] || 0,
+          assets: assets[idx] || 0,
         })),
         log: r.log.slice(-10),
       };
@@ -209,6 +213,7 @@ window.P2PTransport = (function () {
       if (r.totalTurns >= r.maxTotalTurns || total >= window.DaeguMap.TOTAL) {
         r.status = 'finished';
         if (r.pendingTimer) { clearTimeout(r.pendingTimer); r.pendingTimer = null; }
+        if (r.marketTimer) { clearInterval(r.marketTimer); r.marketTimer = null; }
         this._broadcast({ type: 'game_over', state: this._serialize() });
         return true;
       }
@@ -482,11 +487,19 @@ window.P2PTransport = (function () {
         if (r.players.length < 2) return this.onMessage({ type: 'error', message: '최소 2명 이상 필요합니다.' });
         r.status = 'playing';
         r.regions = window.DaeguMap.createInitialState(r.players.length);
+        r.prices = window.DaeguMap.createInitialPrices();
         r.turnIndex = 0;
         r.totalTurns = 0;
         r.maxTotalTurns = r.players.length * r.turnsPerPlayer;
         r.log = [];
-        this._pushLog('🗺️ 대구 영토 쟁탈전 시작! 인접한 대구 지역을 터치하세요.');
+        if (r.marketTimer) clearInterval(r.marketTimer);
+        r.marketTimer = setInterval(() => {
+          if (!this.room || this.room.status !== 'playing') return;
+          const headline = window.DaeguMap.tickMarketPrices(r.prices);
+          if (headline) this._pushLog(headline);
+          this._broadcast({ type: 'market_update', headline, state: this._serialize() });
+        }, 5500);
+        this._pushLog('🗺️ 대구 부동산 영토전 시작! 땅값이 5초마다 실시간 변동됩니다.');
         this._broadcast({ type: 'game_start', state: this._serialize() });
         this._scheduleBotIfNeeded();
         return;

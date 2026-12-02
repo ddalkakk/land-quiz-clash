@@ -157,6 +157,7 @@ function broadcastRoom(room, msg) {
 
 function serializeRoom(room) {
   const counts = room.regions ? DaeguMap.countTerritories(room.regions, room.players.length) : [];
+  const assets = room.regions && room.prices ? DaeguMap.calcAssets(room.regions, room.prices, room.players.length) : [];
   return {
     code: room.code,
     status: room.status,
@@ -167,6 +168,7 @@ function serializeRoom(room) {
     totalTurns: room.totalTurns,
     maxTotalTurns: room.maxTotalTurns,
     regions: room.regions,
+    prices: room.prices,
     players: room.players.map((p, idx) => ({
       index: idx,
       id: p.id,
@@ -175,6 +177,7 @@ function serializeRoom(room) {
       color: PLAYER_THEMES[idx].color,
       emoji: PLAYER_THEMES[idx].emoji,
       tiles: counts[idx] || 0,
+      assets: assets[idx] || 0,
     })),
     log: room.log.slice(-10),
   };
@@ -191,6 +194,7 @@ function checkGameEnd(room) {
   if (room.totalTurns >= room.maxTotalTurns || totalOccupied >= DaeguMap.TOTAL) {
     room.status = 'finished';
     if (room.pendingTimer) { clearTimeout(room.pendingTimer); room.pendingTimer = null; }
+    if (room.marketTimer) { clearInterval(room.marketTimer); room.marketTimer = null; }
     broadcastRoom(room, { type: 'game_over', state: serializeRoom(room) });
     return true;
   }
@@ -517,11 +521,19 @@ function handleWSMessage(client, msg) {
     if (room.players.length < 2) return client.send({ type: 'error', message: '최소 2명 이상 필요합니다.' });
     room.status = 'playing';
     room.regions = DaeguMap.createInitialState(room.players.length);
+    room.prices = DaeguMap.createInitialPrices();
     room.turnIndex = 0;
     room.totalTurns = 0;
     room.maxTotalTurns = room.players.length * room.turnsPerPlayer;
     room.log = [];
-    pushLog(room, '🗺️ 대구 영토 쟁탈전 시작! 인접한 대구 지역을 터치해 확장하세요.');
+    if (room.marketTimer) clearInterval(room.marketTimer);
+    room.marketTimer = setInterval(() => {
+      if (room.status !== 'playing') return;
+      const headline = DaeguMap.tickMarketPrices(room.prices);
+      if (headline) pushLog(room, headline);
+      broadcastRoom(room, { type: 'market_update', headline, state: serializeRoom(room) });
+    }, 5500);
+    pushLog(room, '🗺️ 대구 부동산 영토전 시작! 땅값이 5초마다 실시간 변동됩니다.');
     broadcastRoom(room, { type: 'game_start', state: serializeRoom(room) });
     scheduleBotIfNeeded(room);
     return;
@@ -582,6 +594,7 @@ function handleWSClose(client) {
   const remainingHumans = room.players.filter((pl) => !pl.isBot && pl.client && !pl.client.closed);
   if (remainingHumans.length === 0) {
     if (room.pendingTimer) clearTimeout(room.pendingTimer);
+    if (room.marketTimer) clearInterval(room.marketTimer);
     rooms.delete(room.code);
   } else {
     broadcastRoom(room, { type: 'room_update', state: serializeRoom(room) });

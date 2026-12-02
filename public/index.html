@@ -293,9 +293,10 @@
         <aside class="side-panel">
           <div class="panel-box">
             <div class="side-tabs" role="tablist">
-              <button class="side-tab active" data-sidetab="rank">영토 순위</button>
-              <button class="side-tab" data-sidetab="landmarks">대구 랜드마크</button>
-              <button class="side-tab" data-sidetab="log">전투 기록</button>
+              <button class="side-tab active" data-sidetab="rank">자산 순위</button>
+              <button class="side-tab" data-sidetab="market">시세표</button>
+              <button class="side-tab" data-sidetab="landmarks">랜드마크</button>
+              <button class="side-tab" data-sidetab="log">기록</button>
             </div>
             <span class="room-pill hidden" id="side-room-tag"></span>
 
@@ -304,12 +305,18 @@
               <div class="score-list" id="desktop-scores"></div>
             </div>
 
-            <!-- Side Tab 2: Daegu Landmarks -->
+            <!-- Side Tab 2: Live Daegu Land Prices -->
+            <div id="sidetab-market" class="side-tab-panel">
+              <div class="market-caption">5초마다 대구 땅값이 실시간 변동됩니다 (▲상승 / ▼하락)</div>
+              <div class="market-list" id="market-list"></div>
+            </div>
+
+            <!-- Side Tab 3: Daegu Landmarks -->
             <div id="sidetab-landmarks" class="side-tab-panel">
               <div class="landmark-list" id="landmark-list"></div>
             </div>
 
-            <!-- Side Tab 3: Battle Log -->
+            <!-- Side Tab 4: Battle Log -->
             <div id="sidetab-log" class="side-tab-panel">
               <div class="log-list" id="game-log"></div>
             </div>

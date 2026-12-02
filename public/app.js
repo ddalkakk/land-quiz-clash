@@ -16,6 +16,7 @@
   let p2p = null;
   let prevRegionOwners = null;
   let botTimer = null;
+  let localMarketTimer = null;
   let lastConfig = null;
   let comboCount = 0;
 
@@ -532,7 +533,11 @@
   // ---------------- Local Game Engine (Daegu Map) ----------------
   function recountLocalTiles(state) {
     const counts = window.DaeguMap.countTerritories(state.regions, state.players.length);
-    state.players.forEach((p, idx) => (p.tiles = counts[idx] || 0));
+    const assets = window.DaeguMap.calcAssets(state.regions, state.prices, state.players.length);
+    state.players.forEach((p, idx) => {
+      p.tiles = counts[idx] || 0;
+      p.assets = assets[idx] || 0;
+    });
   }
 
   function pushLocalLog(state, text) {
@@ -543,10 +548,12 @@
 
   function startLocalGame(config) {
     if (botTimer) { clearTimeout(botTimer); botTimer = null; }
+    if (localMarketTimer) { clearInterval(localMarketTimer); localMarketTimer = null; }
     lastConfig = config;
     mode = config.mode;
     prevRegionOwners = null;
     updateCombo(0);
+    applyMapView(VIEW_FULL);
 
     const players = config.players.map((p, idx) => ({
       index: idx,
@@ -555,27 +562,38 @@
       color: PLAYER_THEMES[idx].color,
       emoji: PLAYER_THEMES[idx].emoji,
       tiles: 1,
+      assets: 0,
     }));
 
     localState = {
       mode: config.mode,
       difficulty: config.difficulty || 'normal',
       regions: window.DaeguMap.createInitialState(players.length),
+      prices: window.DaeguMap.createInitialPrices(),
       players,
       turnIndex: 0,
       totalTurns: 0,
       maxTotalTurns: players.length * config.turnsPerPlayer,
       busy: false,
       finished: false,
-      log: [{ text: '🗺️ 대구 영토 쟁탈전 시작! 인접한 대구 구역을 터치하세요.' }],
+      log: [{ text: '🗺️ 대구 부동산 영토전 시작! 땅값이 5초마다 실시간 변동됩니다.' }],
     };
 
     recountLocalTiles(localState);
     $('side-room-tag').classList.add('hidden');
     $('gameover-overlay').classList.add('hidden');
     showScreen('game');
-    showToast(`${players[0].name}님의 턴! 인접한 대구 구역을 눌러 확장하세요.`);
+    showToast(`${players[0].name}님의 턴! 비싼 대구 땅을 노려 확장하세요.`);
     renderGame(localState);
+
+    localMarketTimer = setInterval(() => {
+      if (!localState || localState.finished) return;
+      const headline = window.DaeguMap.tickMarketPrices(localState.prices);
+      recountLocalTiles(localState);
+      if (headline) pushLocalLog(localState, headline);
+      renderGame(localState, true);
+    }, 5500);
+
     maybeRunLocalBot();
   }
 
@@ -669,6 +687,7 @@
     const occupied = state.players.reduce((s, p) => s + p.tiles, 0);
     if (state.totalTurns >= state.maxTotalTurns || occupied >= window.DaeguMap.TOTAL) {
       state.finished = true;
+      if (localMarketTimer) { clearInterval(localMarketTimer); localMarketTimer = null; }
       showGameOver(state);
       return;
     }
@@ -966,6 +985,12 @@
       renderGame(onlineState);
       return;
     }
+    if (msg.type === 'market_update') {
+      onlineState = msg.state;
+      if (msg.headline) showToast(msg.headline);
+      renderGame(onlineState, true);
+      return;
+    }
     if (msg.type === 'challenge_start') {
       if (msg.state) { onlineState = msg.state; renderGame(onlineState); }
       const isParticipant = msg.participants.includes(myOnlineIndex);
@@ -1043,7 +1068,7 @@
   }
 
   // ---------------- Unified Daegu SVG Map Renderer ----------------
-  function renderGame(state) {
+  function renderGame(state, isMarketTick = false) {
     const Daegu = window.DaeguMap;
     const activePlayer = state.players[state.turnIndex];
     const isMyTurn = mode === 'online' ? state.turnIndex === myOnlineIndex : !activePlayer.isBot;
@@ -1057,49 +1082,77 @@
         : `${activePlayer.name}의 턴`;
     $('hud-turn-counter').textContent = `${Math.min(state.totalTurns + 1, state.maxTotalTurns)} / ${state.maxTotalTurns}`;
 
-    if (state.log && state.log.length) showToast(state.log[state.log.length - 1].text);
+    if (!isMarketTick && state.log && state.log.length) showToast(state.log[state.log.length - 1].text);
 
-    // Tug-of-War Bar
+    // Tug-of-War Bar (based on live total land assets!)
     const tugBar = $('tug-bar');
     if (tugBar) {
       tugBar.innerHTML = '';
+      const totalAssets = state.players.reduce((s, p) => s + (p.assets || p.tiles), 0) || 1;
       state.players.forEach((p) => {
         const seg = document.createElement('div');
         seg.className = 'tug-seg';
-        seg.style.width = `${(p.tiles / Daegu.TOTAL) * 100}%`;
+        seg.style.width = `${((p.assets || p.tiles) / totalAssets) * 100}%`;
         seg.style.background = p.color;
         tugBar.appendChild(seg);
       });
     }
 
-    // Mobile Score Strip
+    // Mobile Score Strip (show live assets in 억!)
     const mScores = $('mobile-scores');
     mScores.innerHTML = '';
     state.players.forEach((p, idx) => {
       const chip = document.createElement('div');
       chip.className = `m-score-chip${idx === state.turnIndex ? ' active-turn' : ''}`;
       chip.style.borderColor = idx === state.turnIndex ? 'var(--border)' : 'var(--border-light)';
-      chip.innerHTML = `<span>${p.emoji} ${p.name.slice(0, 5)}</span><span style="color:${p.color}">${p.tiles}</span>`;
+      chip.innerHTML = `<span>${p.emoji} ${p.name.slice(0, 4)}</span><span style="color:${p.color}">${(p.assets || 0).toFixed(1)}억</span>`;
       mScores.appendChild(chip);
     });
 
-    // Side Panel Scores
+    // Side Panel Scores (ranked by total live assets!)
     const dScores = $('desktop-scores');
     dScores.innerHTML = '';
-    state.players.slice().sort((a, b) => b.tiles - a.tiles).forEach((p) => {
-      const pct = Math.round((p.tiles / Daegu.TOTAL) * 100);
+    const maxAsset = Math.max(10, ...state.players.map((p) => p.assets || 0));
+    state.players.slice().sort((a, b) => (b.assets || 0) - (a.assets || 0)).forEach((p) => {
+      const pct = Math.min(100, Math.round(((p.assets || 0) / maxAsset) * 100));
       const row = document.createElement('div');
       row.className = `score-row${p.index === state.turnIndex ? ' active-turn' : ''}`;
       row.innerHTML = `
         <div class="score-row-top">
           <span>${p.emoji} ${p.name}${p.index === state.turnIndex ? ' ◀' : ''}</span>
-          <span style="color:${p.color}">${p.tiles}/${Daegu.TOTAL} (${pct}%)</span>
+          <span style="color:${p.color}">${(p.assets || 0).toFixed(1)}억 <small style="color:var(--ink-soft)">(${p.tiles}곳)</small></span>
         </div>
         <div class="score-bar-bg">
           <div class="score-bar-fill" style="width:${pct}%; background:${p.color}"></div>
         </div>`;
       dScores.appendChild(row);
     });
+
+    // Live Market Price List Tab
+    const mkList = $('market-list');
+    if (mkList && state.prices) {
+      mkList.innerHTML = '';
+      const sortedRegions = Daegu.REGIONS.slice().sort((a, b) => (state.prices[b.id]?.price || 0) - (state.prices[a.id]?.price || 0));
+      sortedRegions.forEach((meta) => {
+        const pr = state.prices[meta.id] || { price: 0, delta: 0 };
+        const owner = state.regions[meta.id].owner;
+        const dotColor = owner >= 0 ? PLAYER_THEMES[owner].color : 'var(--tile-empty)';
+        const deltaCls = pr.delta > 0 ? 'up' : pr.delta < 0 ? 'down' : 'flat';
+        const deltaText = pr.delta > 0 ? `▲ +${pr.delta.toFixed(1)}` : pr.delta < 0 ? `▼ ${pr.delta.toFixed(1)}` : '−';
+        const row = document.createElement('div');
+        row.className = 'mk-row';
+        row.innerHTML = `
+          <div class="mk-left">
+            <span class="mk-dot" style="background:${dotColor}"></span>
+            <span>${meta.name}</span>
+          </div>
+          <div class="mk-right">
+            <span>${pr.price.toFixed(1)}억</span>
+            <span class="mk-delta ${deltaCls}">${deltaText}</span>
+          </div>`;
+        mkList.appendChild(row);
+      });
+    }
 
     // Log
     const logEl = $('game-log');
@@ -1161,7 +1214,7 @@
       if (iconChar) {
         const ic = document.createElementNS(SVG_NS, 'text');
         ic.setAttribute('x', String(meta.cx));
-        ic.setAttribute('y', String(meta.cy - 7));
+        ic.setAttribute('y', String(meta.cy - 10));
         ic.setAttribute('class', 'region-icon');
         ic.textContent = iconChar;
         labelsLayer.appendChild(ic);
@@ -1170,14 +1223,27 @@
       const isLightText = cell.owner >= 0 || cell.special === 'bomb' || cell.special === 'mystery';
       const label = document.createElementNS(SVG_NS, 'text');
       label.setAttribute('x', String(meta.cx));
-      label.setAttribute('y', String(iconChar ? meta.cy + 7 : meta.cy));
+      label.setAttribute('y', String(meta.cy + 1));
       label.setAttribute('class', `region-label${isLightText ? ' label-light' : ''}`);
       label.textContent = meta.name.split('·')[0];
       labelsLayer.appendChild(label);
 
+      if (state.prices && state.prices[meta.id]) {
+        const pr = state.prices[meta.id];
+        const priceEl = document.createElementNS(SVG_NS, 'text');
+        priceEl.setAttribute('x', String(meta.cx));
+        priceEl.setAttribute('y', String(meta.cy + 12));
+        const pCls = pr.delta > 0 ? ' price-up' : pr.delta < 0 ? ' price-down' : isLightText ? ' label-light' : '';
+        const arrow = pr.delta > 0 ? '▲' : pr.delta < 0 ? '▼' : '';
+        priceEl.setAttribute('class', `region-price${pCls}`);
+        priceEl.textContent = `${pr.price.toFixed(1)}억${arrow}`;
+        labelsLayer.appendChild(priceEl);
+      }
+
       g.addEventListener('mouseenter', () => {
         const ownerName = cell.owner >= 0 ? state.players[cell.owner].name : '빈 땅';
-        $('map-region-tip').textContent = `[${meta.gu}] ${meta.name} (${ownerName}) · ${meta.desc}`;
+        const priceStr = state.prices && state.prices[meta.id] ? ` · ${state.prices[meta.id].price.toFixed(1)}억` : '';
+        $('map-region-tip').textContent = `[${meta.gu}] ${meta.name} (${ownerName}${priceStr}) · ${meta.desc}`;
       });
 
       if (canClick) {
@@ -1226,13 +1292,13 @@
     });
   });
 
-  // Game Over
+  // Game Over (Ranked by Total Land Assets!)
   function showGameOver(state) {
     window.SoundFX.win();
     haptic([30, 40, 60]);
-    const sorted = state.players.slice().sort((a, b) => b.tiles - a.tiles);
+    const sorted = state.players.slice().sort((a, b) => (b.assets || 0) - (a.assets || 0));
     const top = sorted[0];
-    const isTie = sorted.length > 1 && sorted[0].tiles === sorted[1].tiles;
+    const isTie = sorted.length > 1 && sorted[0].assets === sorted[1].assets;
 
     // Save local player stats
     const myIdx = mode === 'online' ? myOnlineIndex : 0;
@@ -1242,17 +1308,16 @@
       saveStats({ addWin: iWon, tiles: myPlayer.tiles });
     }
 
-    $('gameover-title').textContent = isTie ? '대구 공동 1위!' : `${top.emoji} ${top.name} 대구 정복!`;
-    $('gameover-sub').textContent = `총 ${state.totalTurns}턴 동안 대구 24개 구역을 두고 치열한 대결이 펼쳐졌습니다.`;
+    $('gameover-title').textContent = isTie ? '대구 공동 1위!' : `${top.emoji} ${top.name} 대구 부동산 왕!`;
+    $('gameover-sub').textContent = `총 ${state.totalTurns}턴 종료 · 최종 보유 자산 기준 순위입니다.`;
 
     const ranks = $('final-ranks');
     ranks.innerHTML = '';
     const medals = ['🥇', '🥈', '🥉', '4️⃣'];
     sorted.forEach((p, idx) => {
-      const pct = Math.round((p.tiles / window.DaeguMap.TOTAL) * 100);
       const row = document.createElement('div');
       row.className = 'rank-item';
-      row.innerHTML = `<span>${medals[idx] || ''} ${p.emoji} ${p.name}</span><span style="color:${p.color}">${p.tiles}구역 (${pct}%)</span>`;
+      row.innerHTML = `<span>${medals[idx] || ''} ${p.emoji} ${p.name}</span><span style="color:${p.color}">${(p.assets || 0).toFixed(1)}억 (${p.tiles}구역)</span>`;
       ranks.appendChild(row);
     });
 
@@ -1265,6 +1330,7 @@
 
   function quitToHome() {
     if (botTimer) { clearTimeout(botTimer); botTimer = null; }
+    if (localMarketTimer) { clearInterval(localMarketTimer); localMarketTimer = null; }
     window.MissionModal.close();
     $('gameover-overlay').classList.add('hidden');
     if (ws) { try { ws.close(); } catch (_) {} ws = null; }

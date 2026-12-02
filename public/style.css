@@ -1077,10 +1077,40 @@ body[data-theme="dark"] .map-region-tip {
 }
 
 .region-icon {
-  font-size: 12px;
+  font-size: 11px;
   text-anchor: middle;
   dominant-baseline: middle;
   pointer-events: none;
+}
+
+.region-price {
+  font-family: var(--font-num);
+  font-size: 9.5px;
+  font-weight: 900;
+  fill: #475569;
+  paint-order: stroke;
+  stroke: #fffdf9;
+  stroke-width: 2.6px;
+  stroke-linejoin: round;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+
+.region-price.label-light {
+  fill: #fef08a;
+  stroke: #141824;
+  stroke-width: 2.8px;
+}
+
+.region-price.price-up {
+  fill: #ef4444;
+  stroke: #ffffff;
+}
+
+.region-price.price-down {
+  fill: #2563eb;
+  stroke: #ffffff;
 }
 
 /* Shockwave Ring Animation */
@@ -1104,14 +1134,74 @@ body[data-theme="dark"] .map-region-tip {
 /* Side Panel Tabs */
 .side-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
   margin-bottom: 12px;
   background: var(--surface-2);
   padding: 4px;
   border-radius: 12px;
   border: 1.5px solid var(--border-light);
 }
+
+.market-caption {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.market-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.mk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-light);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.mk-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mk-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: var(--tile-empty);
+}
+
+.mk-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-num);
+}
+
+.mk-delta {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.mk-delta.up { background: rgba(239, 68, 68, 0.14); color: #dc2626; }
+.mk-delta.down { background: rgba(37, 99, 235, 0.14); color: #2563eb; }
+.mk-delta.flat { color: var(--ink-soft); }
 
 .side-tab {
   border: none;

@@ -611,6 +611,86 @@
     return counts;
   }
 
+  // ---------------- Dynamic Daegu Land Price Engine ----------------
+  const BASE_PRICES = {
+    beomeo: 9.6, junggu: 9.2, suseongmot: 8.9, suseong: 7.8, dongdaegu: 7.5,
+    siji: 6.7, jisan: 6.2, sangin: 6.3, wolseong: 6.1,
+    duryu: 5.8, seongseo: 5.7, sangyeok: 5.6, chimsan: 5.5,
+    daemyeong: 5.2, bongdeok: 5.1, dongchon: 5.0, chilgok: 5.0,
+    ansim: 4.8, bullo: 4.7, dasa: 4.6, bisan: 4.5, pyeongni: 4.4,
+    mutae: 4.2, hwawon: 4.1, hyeonpung: 4.0, palgong: 3.6, gachang: 3.5, nongong: 3.3,
+  };
+
+  const MARKET_NEWS = [
+    { ids: ['beomeo', 'suseongmot'], delta: 2.3, text: '📈 [속보] 수성구 학군·수성못 수요 폭증! 범어·황금 급등!' },
+    { ids: ['junggu'], delta: 2.2, text: '📈 [속보] 동성로 랜드마크 상권 호황! 중구 땅값 급등!' },
+    { ids: ['dongdaegu', 'dongchon'], delta: 2.0, text: '📈 [속보] 동대구역 KTX 역세권 개발 호재!' },
+    { ids: ['duryu', 'seongseo'], delta: 2.1, text: '📈 [속보] 두류 신청사·서대구 연계 기대감 상승!' },
+    { ids: ['hyeonpung', 'nongong'], delta: 2.4, text: '📈 [속보] 테크노폴리스·국가산단 대기업 투자 유치!' },
+    { ids: ['sangyeok', 'chimsan'], delta: 1.9, text: '📈 [속보] 경북대·엑스코 일대 도심융합특구 호재!' },
+    { ids: ['palgong', 'gachang'], delta: 2.0, text: '📈 [속보] 팔공산 국립공원·가창 관광 특구 인기 폭발!' },
+    { ids: ['ansim', 'siji'], delta: 1.8, text: '📈 [속보] 혁신도시·알파시티 IT기업 입주 러시!' },
+    { ids: ['chilgok', 'mutae'], delta: 1.9, text: '📈 [속보] 칠곡·금호지구 광역교통망 확충 발표!' },
+    { ids: ['beomeo', 'suseong'], delta: -1.6, text: '📉 [속보] 고가 지역 단기 차익 실현으로 소폭 조정!' },
+    { ids: ['junggu', 'bisan'], delta: -1.3, text: '📉 [속보] 도심 상권 공실 우려로 일시 하락!' },
+  ];
+
+  function createInitialPrices() {
+    const prices = {};
+    REGIONS.forEach((r) => {
+      const base = BASE_PRICES[r.id] || 4.5;
+      const jitter = (Math.random() - 0.5) * 0.6;
+      prices[r.id] = { price: Number((base + jitter).toFixed(1)), delta: 0 };
+    });
+    return prices;
+  }
+
+  function tickMarketPrices(prices) {
+    let headline = null;
+    // Random organic fluctuation across ~8 regions
+    const shuffled = REGIONS.slice().sort(() => Math.random() - 0.5);
+    REGIONS.forEach((r) => {
+      if (prices[r.id]) prices[r.id].delta = 0;
+    });
+    shuffled.slice(0, 9).forEach((r) => {
+      const cur = prices[r.id];
+      const base = BASE_PRICES[r.id] || 4.5;
+      // Gentle mean reversion + random swing
+      const pull = (base - cur.price) * 0.14;
+      const swing = (Math.random() - 0.48) * 1.9;
+      const rawDelta = Number((pull + swing).toFixed(1));
+      const next = Math.max(1.5, Math.min(18.0, Number((cur.price + rawDelta).toFixed(1))));
+      cur.delta = Number((next - cur.price).toFixed(1));
+      cur.price = next;
+    });
+
+    // 45% chance of a Daegu Real-Estate Breaking News spike/dip!
+    if (Math.random() < 0.45) {
+      const news = MARKET_NEWS[Math.floor(Math.random() * MARKET_NEWS.length)];
+      headline = news.text;
+      news.ids.forEach((id) => {
+        if (!prices[id]) return;
+        const cur = prices[id];
+        const next = Math.max(1.5, Math.min(19.5, Number((cur.price + news.delta).toFixed(1))));
+        cur.delta = Number((cur.delta + (next - cur.price)).toFixed(1));
+        cur.price = next;
+      });
+    }
+    return headline;
+  }
+
+  function calcAssets(regionState, prices, playerCount) {
+    const assets = Array(playerCount).fill(0);
+    if (!regionState || !prices) return assets;
+    for (const r of REGIONS) {
+      const o = regionState[r.id].owner;
+      if (o >= 0 && o < playerCount && prices[r.id]) {
+        assets[o] = Number((assets[o] + prices[r.id].price).toFixed(1));
+      }
+    }
+    return assets;
+  }
+
   return {
     REGIONS,
     REGION_MAP,
@@ -622,5 +702,8 @@
     applyEncirclement,
     claimRandomAdjacent,
     countTerritories,
+    createInitialPrices,
+    tickMarketPrices,
+    calcAssets,
   };
 });
