@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>땅따먹기 퀴즈배틀 · LAND CLASH</title>
+  <title>대구 땅따먹기 퀴즈배틀 · DAEGU CLASH</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Outfit:wght@700;900&display=swap" rel="stylesheet" />
@@ -20,8 +20,8 @@
           <span class="b-sq s3"></span><span class="b-sq s4"></span>
         </div>
         <div class="brand-text">
-          <span class="brand-title">LAND CLASH</span>
-          <span class="brand-sub">땅따먹기 퀴즈배틀</span>
+          <span class="brand-title">DAEGU CLASH</span>
+          <span class="brand-sub">대구 땅따먹기 퀴즈배틀</span>
         </div>
       </button>
       <div class="topbar-actions">
@@ -31,43 +31,39 @@
       </div>
     </header>
 
-    <!-- SCREEN 1: HOME (Game Title Screen) -->
+    <!-- SCREEN 1: HOME -->
     <main id="screen-home" class="screen active">
       <div class="home-stage">
-        <!-- Left / Top: Game Emblem & Title -->
+        <!-- Left: Daegu Emblem & Copy -->
         <section class="title-showcase">
-          <div class="mini-board-preview" aria-hidden="true">
-            <div class="mp-tile c1">👑</div>
-            <div class="mp-tile c1"></div>
-            <div class="mp-tile cg">★</div>
-            <div class="mp-tile c1"></div>
-            <div class="mp-tile cb">💣</div>
-            <div class="mp-tile c2"></div>
-            <div class="mp-tile c3"></div>
-            <div class="mp-tile c2"></div>
-            <div class="mp-tile c2">👑</div>
+          <div class="daegu-emblem-box" aria-hidden="true">
+            <svg viewBox="0 0 600 600" id="emblem-svg" class="emblem-svg"></svg>
           </div>
           <div class="title-copy">
-            <span class="version-tag">8×8 보드 · 7종 퀴즈 &amp; 미션</span>
-            <h1>땅을 넓히고<br /><em>퀴즈로 뺏어라!</em></h1>
-            <p>빈 땅은 빠르게 점령, 상대 땅과 특수 타일은<br />스피드 퀴즈·순발력 미션으로 정면 승부!</p>
+            <span class="version-tag">대구 24개 구역 · 7종 퀴즈 &amp; 미션</span>
+            <h1>대구 지도를<br /><em>퀴즈로 정복하라!</em></h1>
+            <p>성서·칠곡·안심·현풍에서 출발해 동성로와 수성못까지!<br />실제 인접 구역을 넓히고 퀴즈·미션으로 대구를 차지하세요.</p>
           </div>
         </section>
 
-        <!-- Right / Bottom: Mode Deck -->
+        <!-- Right: Mode Deck with 4 Tabs -->
         <section class="play-deck">
           <div class="mode-switcher" role="tablist">
             <button class="mode-pill active" data-tab="solo">
               <span class="mp-title">혼자 하기</span>
-              <span class="mp-sub">AI 봇 대전</span>
+              <span class="mp-sub">AI 대전</span>
             </button>
             <button class="mode-pill" data-tab="pass">
               <span class="mp-title">같이 하기</span>
-              <span class="mp-sub">한 기기 멀티</span>
+              <span class="mp-sub">한 기기</span>
             </button>
             <button class="mode-pill" data-tab="online">
               <span class="mp-title">온라인 방</span>
-              <span class="mp-sub">코드 실시간</span>
+              <span class="mp-sub">코드 멀티</span>
+            </button>
+            <button class="mode-pill accent-tab" data-tab="mapinfo">
+              <span class="mp-title">대구 지도</span>
+              <span class="mp-sub">손맛 체험</span>
             </button>
           </div>
 
@@ -98,12 +94,12 @@
             <div class="option-row">
               <label>판 길이 (1인당 턴)</label>
               <div class="seg-group" id="solo-turns">
-                <button class="seg" data-val="10">짧게 10턴</button>
-                <button class="seg active" data-val="14">표준 14턴</button>
-                <button class="seg" data-val="20">길게 20턴</button>
+                <button class="seg" data-val="8">빠르게 8턴</button>
+                <button class="seg active" data-val="12">표준 12턴</button>
+                <button class="seg" data-val="16">길게 16턴</button>
               </div>
             </div>
-            <button class="cta-btn" id="btn-start-solo">게임 시작!</button>
+            <button class="cta-btn" id="btn-start-solo">대구 정복 시작!</button>
           </div>
 
           <!-- Panel: Pass & Play -->
@@ -120,9 +116,9 @@
               <div class="option-row">
                 <label>1인당 턴</label>
                 <div class="seg-group" id="pass-turns">
-                  <button class="seg" data-val="10">10턴</button>
-                  <button class="seg active" data-val="14">14턴</button>
-                  <button class="seg" data-val="20">20턴</button>
+                  <button class="seg" data-val="8">8턴</button>
+                  <button class="seg active" data-val="12">12턴</button>
+                  <button class="seg" data-val="16">16턴</button>
                 </div>
               </div>
             </div>
@@ -160,6 +156,23 @@
             </div>
             <p id="online-error" class="error-msg hidden"></p>
           </div>
+
+          <!-- Panel: Daegu Map & Tactile Preview Tab -->
+          <div id="panel-mapinfo" class="deck-panel">
+            <div class="preview-hint" id="preview-info-bar">
+              대구 지도의 구역을 눌러 손맛 이펙트와 랜드마크를 확인해 보세요!
+            </div>
+            <div class="preview-map-wrap" id="preview-map-wrap">
+              <svg viewBox="0 0 600 600" id="preview-svg" class="daegu-svg"></svg>
+              <div class="fx-layer" id="preview-fx-layer"></div>
+            </div>
+            <div class="juice-badges">
+              <span>💥 충격파 링</span>
+              <span>⚡ 히트플래시</span>
+              <span>📳 햅틱 진동</span>
+              <span>🔥 콤보 배지</span>
+            </div>
+          </div>
         </section>
       </div>
     </main>
@@ -177,7 +190,7 @@
         <div class="lobby-players" id="lobby-players"></div>
         <div class="lobby-controls">
           <button class="sub-btn hidden" id="btn-add-bot">+ AI 봇 채우기</button>
-          <button class="cta-btn hidden" id="btn-lobby-start">다 모였으면 시작!</button>
+          <button class="cta-btn hidden" id="btn-lobby-start">대구 정복 시작!</button>
           <p id="lobby-wait-msg" class="wait-msg hidden">방장이 시작 버튼을 누를 때까지 대기 중...</p>
           <button class="text-btn" id="btn-leave-lobby">방 나가기</button>
         </div>
@@ -187,16 +200,19 @@
     <!-- SCREEN 3: GAME -->
     <main id="screen-game" class="screen">
       <div class="game-layout">
-        <!-- Main Board Area -->
+        <!-- Main Daegu Map Stage -->
         <div class="board-stage">
           <!-- Top Game HUD -->
           <div class="hud-bar">
-            <div class="turn-badge" id="hud-turn-pill">
-              <span class="turn-chip" id="hud-turn-dot"></span>
-              <span id="hud-turn-text">내 턴</span>
+            <div class="turn-left">
+              <div class="turn-badge" id="hud-turn-pill">
+                <span class="turn-chip" id="hud-turn-dot"></span>
+                <span id="hud-turn-text">내 턴</span>
+              </div>
+              <span class="combo-pill hidden" id="combo-pill">🔥 2연속!</span>
             </div>
             <div class="hud-right">
-              <span class="turn-round" id="hud-turn-counter">1 / 28</span>
+              <span class="turn-round" id="hud-turn-counter">1 / 24</span>
               <button class="hud-quit" id="btn-quit-game">나가기</button>
             </div>
           </div>
@@ -209,21 +225,22 @@
           <!-- Mobile Compact Players -->
           <div class="mobile-scores" id="mobile-scores"></div>
 
-          <!-- Board Tray -->
-          <div class="board-frame" id="board-frame">
-            <div class="board-grid" id="board-grid"></div>
+          <!-- Daegu Map Frame -->
+          <div class="board-frame map-frame" id="board-frame">
+            <div class="map-region-tip" id="map-region-tip">대구광역시 · 인접한 구역을 터치해 확장하세요</div>
+            <svg viewBox="0 0 600 600" id="daegu-svg" class="daegu-svg"></svg>
             <div class="fx-layer" id="fx-layer"></div>
             <div class="reaction-layer" id="reaction-layer"></div>
           </div>
 
           <!-- Live Ticker + Reactions -->
           <div class="bottom-dock">
-            <div class="toast-ticker" id="toast-bar">인접한 칸을 눌러 땅을 넓히세요!</div>
+            <div class="toast-ticker" id="toast-bar">인접한 대구 지역을 터치해 땅을 넓히세요!</div>
             <div class="dock-bottom-row">
               <div class="legend-pills">
                 <span>👑본진</span>
-                <span>★보너스</span>
-                <span>💣3×3폭탄</span>
+                <span>★황금(+1)</span>
+                <span>💣인접폭격</span>
                 <span>❓랜덤</span>
               </div>
               <div class="reaction-bar" id="reaction-bar">
@@ -238,19 +255,30 @@
           </div>
         </div>
 
-        <!-- Desktop Side Panel -->
+        <!-- Side Panel with Tabs (Desktop & Mobile Stack) -->
         <aside class="side-panel">
           <div class="panel-box">
-            <div class="panel-title">
-              <span>실시간 영토 현황</span>
-              <span class="room-pill hidden" id="side-room-tag"></span>
+            <div class="side-tabs" role="tablist">
+              <button class="side-tab active" data-sidetab="rank">영토 순위</button>
+              <button class="side-tab" data-sidetab="landmarks">대구 랜드마크</button>
+              <button class="side-tab" data-sidetab="log">전투 기록</button>
             </div>
-            <div class="score-list" id="desktop-scores"></div>
-          </div>
+            <span class="room-pill hidden" id="side-room-tag"></span>
 
-          <div class="panel-box log-box">
-            <div class="panel-title"><span>전투 기록</span></div>
-            <div class="log-list" id="game-log"></div>
+            <!-- Side Tab 1: Ranks -->
+            <div id="sidetab-rank" class="side-tab-panel active">
+              <div class="score-list" id="desktop-scores"></div>
+            </div>
+
+            <!-- Side Tab 2: Daegu Landmarks -->
+            <div id="sidetab-landmarks" class="side-tab-panel">
+              <div class="landmark-list" id="landmark-list"></div>
+            </div>
+
+            <!-- Side Tab 3: Battle Log -->
+            <div id="sidetab-log" class="side-tab-panel">
+              <div class="log-list" id="game-log"></div>
+            </div>
           </div>
         </aside>
       </div>
@@ -279,7 +307,7 @@
     <div class="confetti-layer" id="confetti-layer"></div>
     <div class="modal-card gameover-card">
       <div class="trophy-badge">🏆</div>
-      <h2 id="gameover-title">우승!</h2>
+      <h2 id="gameover-title">대구 정복 우승!</h2>
       <p id="gameover-sub" class="gameover-sub"></p>
       <div class="final-ranks" id="final-ranks"></div>
       <div class="gameover-actions">
@@ -292,19 +320,20 @@
   <!-- HELP MODAL -->
   <div id="help-overlay" class="modal-overlay hidden">
     <div class="modal-card help-card">
-      <h2>게임 규칙</h2>
+      <h2>대구 땅따먹기 규칙</h2>
       <ul class="help-list">
-        <li><strong>땅 넓히기:</strong> 내 영토와 상하좌우로 맞닿은 칸을 눌러 점령합니다.</li>
-        <li><strong>특수 타일:</strong> <b>★(황금 +1칸)</b>, <b>💣(3×3 폭발)</b>, <b>❓(추가 턴/확장)</b> 칸은 퀴즈·미션에 성공하면 보너스가 발동합니다.</li>
-        <li><strong>상대 땅 뺏기:</strong> 적의 칸을 누르면 퀴즈·미션 정면 승부! 더 빠르고 정확하게 풀면 땅을 차지합니다.</li>
-        <li><strong>포위 점령:</strong> 빈 땅이나 상대 땅을 사방으로 완전히 둘러싸면 한 번에 내 땅으로 뒤집힙니다.</li>
-        <li><strong>돌발 미션:</strong> 6턴마다 깜짝 보너스 미션이 열리며 1등에게 +2칸을 줍니다.</li>
+        <li><strong>대구 지리 확장:</strong> 내 영토와 실제로 맞닿은 대구 구역만 점령할 수 있습니다.</li>
+        <li><strong>특수 랜드마크:</strong> <b>★(동성로·수성못·동대구·범어)</b>는 +1곳 추가 확장, <b>💣(팔공산·두류·서문시장)</b>은 인접 구역 동시 폭격, <b>❓(경북대·앞산·군위)</b>는 추가 턴 또는 +2곳 확장!</li>
+        <li><strong>상대 땅 뺏기:</strong> 적이 차지한 대구 구역을 누르면 7종 퀴즈·미션 대결이 펼쳐집니다.</li>
+        <li><strong>포위 점령:</strong> 빈 구역이나 적 구역을 완전히 둘러싸면 한 번에 내 영토로 뒤집힙니다.</li>
+        <li><strong>돌발 미션:</strong> 6턴마다 대구 전역 돌발 미션이 열려 1등에게 +2구역 보너스를 줍니다.</li>
       </ul>
       <button class="cta-btn" id="btn-close-help">확인</button>
     </div>
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="daegu-map.js"></script>
   <script src="quizzes.js"></script>
   <script src="sound.js"></script>
   <script src="missions.js"></script>

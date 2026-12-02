@@ -1,7 +1,5 @@
-// Serverless WebRTC P2P Multiplayer Transport (PeerJS) for Vercel static hosting!
-// Uses the exact same message protocol as server.js WebSocket server.
+// Serverless WebRTC P2P Multiplayer Transport (PeerJS) for Daegu Map on Vercel!
 window.P2PTransport = (function () {
-  const GRID_SIZE = 8;
   const PLAYER_THEMES = [
     { color: '#FF5449', emoji: '🔴' },
     { color: '#2B7FFF', emoji: '🔵' },
@@ -14,116 +12,6 @@ window.P2PTransport = (function () {
     let code = '';
     for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
     return code;
-  }
-
-  function getAdjacent(r, c) {
-    return [[-1, 0], [1, 0], [0, -1], [0, 1]]
-      .map(([dr, dc]) => [r + dr, c + dc])
-      .filter(([nr, nc]) => nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE);
-  }
-
-  function isValidMove(board, pIdx, r, c) {
-    if (r < 0 || r >= GRID_SIZE || c < 0 || c >= GRID_SIZE) return false;
-    const cell = board[r][c];
-    if (cell.owner === pIdx) return false;
-    if (cell.base && cell.owner !== -1) return false;
-    return getAdjacent(r, c).some(([nr, nc]) => board[nr][nc].owner === pIdx);
-  }
-
-  function createBoard(playerCount) {
-    const board = Array.from({ length: GRID_SIZE }, () =>
-      Array.from({ length: GRID_SIZE }, () => ({ owner: -1, special: null, base: false }))
-    );
-    const starts =
-      playerCount === 2
-        ? [[0, 0], [7, 7]]
-        : playerCount === 3
-        ? [[0, 0], [0, 7], [7, 3]]
-        : [[0, 0], [0, 7], [7, 0], [7, 7]];
-    starts.forEach(([r, c], idx) => {
-      board[r][c].owner = idx;
-      board[r][c].base = true;
-    });
-    const cells = [];
-    for (let r = 0; r < GRID_SIZE; r++) {
-      for (let c = 0; c < GRID_SIZE; c++) {
-        if (board[r][c].owner === -1) cells.push([r, c]);
-      }
-    }
-    for (let i = cells.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [cells[i], cells[j]] = [cells[j], cells[i]];
-    }
-    const specials = ['gold', 'gold', 'gold', 'gold', 'gold', 'bomb', 'bomb', 'bomb', 'mystery', 'mystery', 'mystery'];
-    specials.forEach((sp, i) => {
-      if (cells[i]) board[cells[i][0]][cells[i][1]].special = sp;
-    });
-    return board;
-  }
-
-  function applyEncirclement(board, pIdx) {
-    const visited = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(false));
-    let flipped = 0;
-    for (let r = 0; r < GRID_SIZE; r++) {
-      for (let c = 0; c < GRID_SIZE; c++) {
-        if (visited[r][c] || board[r][c].owner === pIdx) continue;
-        const q = [[r, c]];
-        const comp = [];
-        let edge = false;
-        visited[r][c] = true;
-        while (q.length) {
-          const [cr, cc] = q.shift();
-          comp.push([cr, cc]);
-          if (cr === 0 || cr === GRID_SIZE - 1 || cc === 0 || cc === GRID_SIZE - 1) edge = true;
-          if (board[cr][cc].base && board[cr][cc].owner !== -1) edge = true;
-          for (const [nr, nc] of getAdjacent(cr, cc)) {
-            if (!visited[nr][nc] && board[nr][nc].owner !== pIdx) {
-              visited[nr][nc] = true;
-              q.push([nr, nc]);
-            }
-          }
-        }
-        if (!edge && comp.length) {
-          comp.forEach(([fr, fc]) => {
-            board[fr][fc].owner = pIdx;
-            board[fr][fc].special = null;
-            flipped++;
-          });
-        }
-      }
-    }
-    return flipped;
-  }
-
-  function claimRandomAdjacent(board, pIdx, count) {
-    let gained = 0;
-    for (let k = 0; k < count; k++) {
-      const valid = [];
-      for (let r = 0; r < GRID_SIZE; r++) {
-        for (let c = 0; c < GRID_SIZE; c++) {
-          if (isValidMove(board, pIdx, r, c)) valid.push([r, c]);
-        }
-      }
-      if (!valid.length) break;
-      const empties = valid.filter(([r, c]) => board[r][c].owner === -1);
-      const pool = empties.length ? empties : valid;
-      const [rr, cc] = pool[Math.floor(Math.random() * pool.length)];
-      board[rr][cc].owner = pIdx;
-      board[rr][cc].special = null;
-      gained++;
-    }
-    return gained;
-  }
-
-  function countTerritories(board, count) {
-    const res = Array(count).fill(0);
-    for (let r = 0; r < GRID_SIZE; r++) {
-      for (let c = 0; c < GRID_SIZE; c++) {
-        const o = board[r][c].owner;
-        if (o >= 0 && o < count) res[o]++;
-      }
-    }
-    return res;
   }
 
   class P2PClient {
@@ -146,49 +34,38 @@ window.P2PTransport = (function () {
     }
 
     send(msg) {
-      if (msg.type === 'create_room') {
-        this._createHostRoom(msg);
-        return;
-      }
-      if (msg.type === 'join_room') {
-        this._joinGuestRoom(msg);
-        return;
-      }
-      if (this.isHost && this.room) {
-        this._handleHostAction(this.myId, msg);
-      } else if (this.hostConn && this.hostConn.open) {
-        this.hostConn.send(msg);
-      }
+      if (msg.type === 'create_room') return this._createHostRoom(msg);
+      if (msg.type === 'join_room') return this._joinGuestRoom(msg);
+      if (this.isHost && this.room) this._handleHostAction(this.myId, msg);
+      else if (this.hostConn && this.hostConn.open) this.hostConn.send(msg);
     }
 
     _createHostRoom(msg) {
       if (typeof window.Peer === 'undefined') {
-        this.onMessage({ type: 'error', message: 'P2P 모듈 로딩에 실패했습니다. 새로고침 후 다시 시도해주세요.' });
-        return;
+        return this.onMessage({ type: 'error', message: 'P2P 모듈 로딩 실패. 새로고침 후 시도하세요.' });
       }
       const code = makeCode();
       const maxPlayers = Math.min(4, Math.max(2, Number(msg.maxPlayers) || 2));
-      const turnsPerPlayer = Math.min(25, Math.max(8, Number(msg.turnsPerPlayer) || 14));
+      const turnsPerPlayer = Math.min(20, Math.max(6, Number(msg.turnsPerPlayer) || 10));
 
       this.isHost = true;
       this.peer = new window.Peer(`lqc-room-${code}`);
 
       this.peer.on('open', () => {
-        const hostPlayer = {
-          index: 0,
-          id: this.myId,
-          name: (String(msg.name || '플레이어 1').trim() || '플레이어 1').slice(0, 12),
-          isBot: false,
-          conn: null,
-        };
         this.room = {
           code,
           status: 'waiting',
           maxPlayers,
           turnsPerPlayer,
           hostId: this.myId,
-          players: [hostPlayer],
-          board: null,
+          players: [{
+            index: 0,
+            id: this.myId,
+            name: (String(msg.name || '플레이어 1').trim() || '플레이어 1').slice(0, 12),
+            isBot: false,
+            conn: null,
+          }],
+          regions: null,
           turnIndex: 0,
           totalTurns: 0,
           maxTotalTurns: maxPlayers * turnsPerPlayer,
@@ -204,12 +81,10 @@ window.P2PTransport = (function () {
         conn.on('data', (data) => {
           if (data && data.type === 'join_room') {
             if (!this.room || this.room.status !== 'waiting') {
-              conn.send({ type: 'error', message: '이미 게임이 시작된 방입니다.' });
-              return;
+              return conn.send({ type: 'error', message: '이미 시작된 방입니다.' });
             }
             if (this.room.players.length >= this.room.maxPlayers) {
-              conn.send({ type: 'error', message: '방 인원이 가득 찼습니다.' });
-              return;
+              return conn.send({ type: 'error', message: '방 인원이 가득 찼습니다.' });
             }
             const idx = this.room.players.length;
             this.room.players.push({
@@ -247,17 +122,16 @@ window.P2PTransport = (function () {
       this.peer.on('error', (err) => {
         if (err && err.type === 'unavailable-id') {
           this.close();
-          this._createHostRoom(msg); // retry with a new random code
+          this._createHostRoom(msg);
         } else {
-          this.onMessage({ type: 'error', message: '온라인 방 생성 중 오류가 발생했습니다. 다시 시도해주세요.' });
+          this.onMessage({ type: 'error', message: '방 생성 중 오류가 발생했습니다.' });
         }
       });
     }
 
     _joinGuestRoom(msg) {
       if (typeof window.Peer === 'undefined') {
-        this.onMessage({ type: 'error', message: 'P2P 모듈 로딩에 실패했습니다. 새로고침 후 다시 시도해주세요.' });
-        return;
+        return this.onMessage({ type: 'error', message: 'P2P 모듈 로딩 실패. 새로고침 후 시도하세요.' });
       }
       const code = String(msg.code || '').trim().toUpperCase();
       this.isHost = false;
@@ -265,7 +139,7 @@ window.P2PTransport = (function () {
 
       const timeout = setTimeout(() => {
         if (!this.hostConn || !this.hostConn.open) {
-          this.onMessage({ type: 'error', message: '방을 찾을 수 없거나 응답이 없습니다. 방 코드를 확인하세요.' });
+          this.onMessage({ type: 'error', message: '방을 찾을 수 없습니다. 코드를 확인하세요.' });
           this.close();
         }
       }, 8000);
@@ -277,12 +151,8 @@ window.P2PTransport = (function () {
           clearTimeout(timeout);
           conn.send({ type: 'join_room', name: msg.name, code });
         });
-        conn.on('data', (data) => {
-          if (data) this.onMessage(data);
-        });
-        conn.on('close', () => {
-          this.onMessage({ type: 'error', message: '방장과의 연결이 끊어졌습니다.' });
-        });
+        conn.on('data', (data) => { if (data) this.onMessage(data); });
+        conn.on('close', () => this.onMessage({ type: 'error', message: '방장과의 연결이 끊어졌습니다.' }));
         conn.on('error', () => {
           clearTimeout(timeout);
           this.onMessage({ type: 'error', message: '방 연결에 실패했습니다.' });
@@ -291,13 +161,13 @@ window.P2PTransport = (function () {
 
       this.peer.on('error', () => {
         clearTimeout(timeout);
-        this.onMessage({ type: 'error', message: '존재하지 않는 방 코드이거나 연결할 수 없습니다.' });
+        this.onMessage({ type: 'error', message: '존재하지 않는 방 코드입니다.' });
       });
     }
 
     _serialize() {
       const r = this.room;
-      const counts = r.board ? countTerritories(r.board, r.players.length) : [];
+      const counts = r.regions ? window.DaeguMap.countTerritories(r.regions, r.players.length) : [];
       return {
         code: r.code,
         status: r.status,
@@ -307,7 +177,7 @@ window.P2PTransport = (function () {
         turnIndex: r.turnIndex,
         totalTurns: r.totalTurns,
         maxTotalTurns: r.maxTotalTurns,
-        board: r.board,
+        regions: r.regions,
         players: r.players.map((p, idx) => ({
           index: idx,
           id: p.id,
@@ -317,16 +187,14 @@ window.P2PTransport = (function () {
           emoji: PLAYER_THEMES[idx].emoji,
           tiles: counts[idx] || 0,
         })),
-        log: r.log.slice(-8),
+        log: r.log.slice(-10),
       };
     }
 
     _broadcast(msg) {
       if (!this.room) return;
       this.onMessage(msg);
-      this.room.players.forEach((p) => {
-        if (p.conn && p.conn.open) p.conn.send(msg);
-      });
+      this.room.players.forEach((p) => { if (p.conn && p.conn.open) p.conn.send(msg); });
     }
 
     _pushLog(text) {
@@ -336,9 +204,9 @@ window.P2PTransport = (function () {
 
     _checkEnd() {
       const r = this.room;
-      const counts = countTerritories(r.board, r.players.length);
+      const counts = window.DaeguMap.countTerritories(r.regions, r.players.length);
       const total = counts.reduce((a, b) => a + b, 0);
-      if (r.totalTurns >= r.maxTotalTurns || total >= GRID_SIZE * GRID_SIZE) {
+      if (r.totalTurns >= r.maxTotalTurns || total >= window.DaeguMap.TOTAL) {
         r.status = 'finished';
         if (r.pendingTimer) { clearTimeout(r.pendingTimer); r.pendingTimer = null; }
         this._broadcast({ type: 'game_over', state: this._serialize() });
@@ -363,7 +231,7 @@ window.P2PTransport = (function () {
         if (humans.length > 0) {
           const challenge = window.QuizEngine.generateChallenge();
           r.activeChallenge = { mode: 'global', challenge, results: new Map(), startedAt: Date.now() };
-          this._pushLog('⚡ 돌발 전체 미션 발동! 1등에게 +2칸 보너스!');
+          this._pushLog('⚡ 대구 전역 돌발 미션! 1등에게 +2구역 보너스!');
           this._broadcast({
             type: 'challenge_start',
             mode: 'global',
@@ -388,81 +256,71 @@ window.P2PTransport = (function () {
 
       r.pendingTimer = setTimeout(() => {
         if (!this.room || this.room.status !== 'playing' || this.room.activeChallenge) return;
-        const valid = [];
-        for (let row = 0; row < GRID_SIZE; row++) {
-          for (let col = 0; col < GRID_SIZE; col++) {
-            if (isValidMove(r.board, active.index, row, col)) valid.push([row, col]);
-          }
-        }
+        const valid = window.DaeguMap.getValidMoves(r.regions, active.index);
         if (!valid.length) return this._advanceTurn(false);
         valid.sort((a, b) => {
-          const ca = r.board[a[0]][a[1]];
-          const cb = r.board[b[0]][b[1]];
+          const ca = r.regions[a], cb = r.regions[b];
           const sa = ca.special ? 3 : ca.owner === -1 ? 2 : 1;
           const sb = cb.special ? 3 : cb.owner === -1 ? 2 : 1;
           return sb - sa + (Math.random() - 0.5);
         });
-        this._selectTile(active.index, valid[0][0], valid[0][1]);
+        this._selectRegion(active.index, valid[0]);
       }, 800);
     }
 
-    _applyCapture(winnerIdx, row, col, special) {
+    _applyCapture(winnerIdx, regionId, special) {
       const r = this.room;
       const actor = r.players[winnerIdx];
+      const meta = window.DaeguMap.REGION_MAP[regionId];
       let extraTurn = false;
       let note = '';
 
-      r.board[row][col].owner = winnerIdx;
-      r.board[row][col].special = null;
+      r.regions[regionId].owner = winnerIdx;
+      r.regions[regionId].special = null;
 
       if (special === 'bomb') {
         let blasted = 0;
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            const nr = row + dr, nc = col + dc;
-            if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE) {
-              if (!r.board[nr][nc].base || r.board[nr][nc].owner === winnerIdx) {
-                if (r.board[nr][nc].owner !== winnerIdx) {
-                  r.board[nr][nc].owner = winnerIdx;
-                  r.board[nr][nc].special = null;
-                  blasted++;
-                }
-              }
-            }
+        meta.neighbors.forEach((nId) => {
+          const nb = r.regions[nId];
+          if (nb && (!nb.base || nb.owner === winnerIdx) && nb.owner !== winnerIdx) {
+            nb.owner = winnerIdx;
+            nb.special = null;
+            blasted++;
           }
-        }
-        note = ` 💣 폭탄 (+${blasted}칸)!`;
+        });
+        note = ` 💣 인접 폭격 (+${blasted}곳)!`;
       } else if (special === 'gold') {
-        const g = claimRandomAdjacent(r.board, winnerIdx, 1);
-        note = g ? ' ★ 황금 (+1칸)!' : ' ★ 황금 땅 점령!';
+        const bonus = window.DaeguMap.claimRandomAdjacent(r.regions, winnerIdx, 1);
+        note = bonus.length ? ` ★ 황금 (+${window.DaeguMap.REGION_MAP[bonus[0]].name})!` : ' ★ 황금 점령!';
       } else if (special === 'mystery') {
         if (Math.random() < 0.5) {
           extraTurn = true;
           note = ' ❓ 미스터리: 추가 턴!';
         } else {
-          const g = claimRandomAdjacent(r.board, winnerIdx, 2);
-          note = ` ❓ 미스터리: +${g}칸!`;
+          const bonus = window.DaeguMap.claimRandomAdjacent(r.regions, winnerIdx, 2);
+          note = ` ❓ 미스터리: +${bonus.length}구역!`;
         }
       }
 
-      const enc = applyEncirclement(r.board, winnerIdx);
-      if (enc) note += ` · 포위 +${enc}칸!`;
-      this._pushLog(`${actor.name}님 성공!${note}`);
+      const enc = window.DaeguMap.applyEncirclement(r.regions, winnerIdx);
+      if (enc.length) note += ` · 포위 +${enc.length}곳!`;
+      this._pushLog(`${actor.name}님 [${meta.name}] 점령!${note}`);
       this._advanceTurn(extraTurn);
     }
 
-    _selectTile(pIdx, row, col) {
+    _selectRegion(pIdx, regionId) {
       const r = this.room;
       if (!r || r.status !== 'playing' || r.activeChallenge) return;
-      if (r.turnIndex !== pIdx || !isValidMove(r.board, pIdx, row, col)) return;
+      if (r.turnIndex !== pIdx || !window.DaeguMap.isValidMove(r.regions, pIdx, regionId)) return;
 
       const actor = r.players[pIdx];
-      const cell = r.board[row][col];
+      const cell = r.regions[regionId];
+      const meta = window.DaeguMap.REGION_MAP[regionId];
 
       if (cell.owner === -1 && !cell.special) {
         cell.owner = pIdx;
-        const enc = applyEncirclement(r.board, pIdx);
-        this._pushLog(`${actor.name}님이 (${row + 1},${col + 1}) 점령${enc ? ` + 포위 ${enc}칸!` : ''}`);
+        const enc = window.DaeguMap.applyEncirclement(r.regions, pIdx);
+        this._pushLog(`${actor.name}님이 [${meta.name}] 점령${enc.length ? ` + 포위 ${enc.length}곳!` : ''}`);
         this._advanceTurn(false);
         return;
       }
@@ -471,9 +329,9 @@ window.P2PTransport = (function () {
       const defender = isEnemy ? r.players[cell.owner] : null;
 
       if (actor.isBot && (!defender || defender.isBot)) {
-        if (Math.random() < 0.65) this._applyCapture(pIdx, row, col, cell.special);
+        if (Math.random() < 0.65) this._applyCapture(pIdx, regionId, cell.special);
         else {
-          this._pushLog(`${actor.name}님 미션 실패!`);
+          this._pushLog(`${actor.name}님 [${meta.name}] 미션 실패!`);
           this._advanceTurn(false);
         }
         return;
@@ -487,8 +345,7 @@ window.P2PTransport = (function () {
         mode: isDuel ? 'duel' : 'special',
         attackerIndex: pIdx,
         defenderIndex: defender ? defender.index : -1,
-        row,
-        col,
+        regionId,
         special: cell.special,
         challenge,
         participants,
@@ -509,8 +366,8 @@ window.P2PTransport = (function () {
         mode: r.activeChallenge.mode,
         attackerIndex: pIdx,
         defenderIndex: defender ? defender.index : -1,
-        r: row,
-        c: col,
+        regionId,
+        regionName: meta.name,
         special: cell.special,
         challenge,
         participants,
@@ -527,24 +384,20 @@ window.P2PTransport = (function () {
       r.activeChallenge = null;
 
       if (ac.mode === 'global') {
-        let winnerIdx = -1;
-        let bestTime = Infinity;
+        let winnerIdx = -1, bestTime = Infinity;
         for (const [idx, res] of ac.results.entries()) {
-          if (res.success && res.timeMs < bestTime) {
-            bestTime = res.timeMs;
-            winnerIdx = idx;
-          }
+          if (res.success && res.timeMs < bestTime) { bestTime = res.timeMs; winnerIdx = idx; }
         }
         if (winnerIdx !== -1) {
-          const g = claimRandomAdjacent(r.board, winnerIdx, 2);
-          const enc = applyEncirclement(r.board, winnerIdx);
+          const g = window.DaeguMap.claimRandomAdjacent(r.regions, winnerIdx, 2);
+          const enc = window.DaeguMap.applyEncirclement(r.regions, winnerIdx);
           const w = r.players[winnerIdx];
-          this._pushLog(`⚡ 돌발 미션 1등: ${w.name}님 (+${g + enc}칸)!`);
+          this._pushLog(`⚡ 돌발 미션 1등: ${w.name}님 (+${g.length + enc.length}곳)!`);
           this._broadcast({
             type: 'challenge_resolved',
             mode: 'global',
             winnerIndex: winnerIdx,
-            summary: `${w.name}님이 ${(bestTime / 1000).toFixed(2)}초로 돌발 미션 우승! (+${g + enc}칸)`,
+            summary: `${w.name}님이 ${(bestTime / 1000).toFixed(2)}초로 돌발 미션 우승!`,
             state: this._serialize(),
           });
         } else {
@@ -561,6 +414,7 @@ window.P2PTransport = (function () {
         return;
       }
 
+      const meta = window.DaeguMap.REGION_MAP[ac.regionId];
       if (ac.mode === 'special') {
         const res = ac.results.get(ac.attackerIndex);
         const actor = r.players[ac.attackerIndex];
@@ -569,11 +423,11 @@ window.P2PTransport = (function () {
             type: 'challenge_resolved',
             mode: 'special',
             winnerIndex: ac.attackerIndex,
-            summary: `${actor.name}님 특수 타일 정복!`,
+            summary: `${actor.name}님 [${meta.name}] 정복!`,
           });
-          this._applyCapture(ac.attackerIndex, ac.row, ac.col, ac.special);
+          this._applyCapture(ac.attackerIndex, ac.regionId, ac.special);
         } else {
-          this._pushLog(`${actor.name}님 특수 타일 미션 실패!`);
+          this._pushLog(`${actor.name}님 [${meta.name}] 미션 실패!`);
           this._broadcast({
             type: 'challenge_resolved',
             mode: 'special',
@@ -596,16 +450,16 @@ window.P2PTransport = (function () {
           type: 'challenge_resolved',
           mode: 'duel',
           winnerIndex: ac.attackerIndex,
-          summary: `${att.name}님 공격 성공! (${(attRes.timeMs / 1000).toFixed(2)}초)`,
+          summary: `${att.name}님 [${meta.name}] 탈환 성공!`,
         });
-        this._applyCapture(ac.attackerIndex, ac.row, ac.col, ac.special);
+        this._applyCapture(ac.attackerIndex, ac.regionId, ac.special);
       } else {
-        this._pushLog(`🛡️ ${def.name}님이 ${att.name}님의 공격을 막았습니다!`);
+        this._pushLog(`🛡️ ${def.name}님이 [${meta.name}] 방어 성공!`);
         this._broadcast({
           type: 'challenge_resolved',
           mode: 'duel',
           winnerIndex: ac.defenderIndex,
-          summary: `${def.name}님 방어 성공!`,
+          summary: `${def.name}님 [${meta.name}] 방어 성공!`,
         });
         this._advanceTurn(false);
       }
@@ -625,23 +479,20 @@ window.P2PTransport = (function () {
         return;
       }
       if (msg.type === 'start_game' && senderId === r.hostId && r.status === 'waiting') {
-        if (r.players.length < 2) {
-          this.onMessage({ type: 'error', message: '최소 2명 이상 필요합니다. (AI 봇 추가 가능)' });
-          return;
-        }
+        if (r.players.length < 2) return this.onMessage({ type: 'error', message: '최소 2명 이상 필요합니다.' });
         r.status = 'playing';
-        r.board = createBoard(r.players.length);
+        r.regions = window.DaeguMap.createInitialState(r.players.length);
         r.turnIndex = 0;
         r.totalTurns = 0;
         r.maxTotalTurns = r.players.length * r.turnsPerPlayer;
         r.log = [];
-        this._pushLog('🎮 온라인 게임 시작! 인접한 칸을 터치해 땅을 넓히세요.');
+        this._pushLog('🗺️ 대구 영토 쟁탈전 시작! 인접한 대구 지역을 터치하세요.');
         this._broadcast({ type: 'game_start', state: this._serialize() });
         this._scheduleBotIfNeeded();
         return;
       }
       if (msg.type === 'select_tile') {
-        this._selectTile(me.index, Number(msg.r), Number(msg.c));
+        this._selectRegion(me.index, String(msg.regionId || ''));
         return;
       }
       if (msg.type === 'challenge_submit') {
@@ -649,9 +500,8 @@ window.P2PTransport = (function () {
         if (!ac || ac.results.has(me.index)) return;
         const timeMs = Math.max(150, Math.min(ac.challenge.timeLimitMs, Number(msg.timeMs) || (Date.now() - ac.startedAt)));
         ac.results.set(me.index, { success: Boolean(msg.success), timeMs });
-        if (ac.mode === 'special') {
-          this._resolveChallenge();
-        } else if (ac.mode === 'duel') {
+        if (ac.mode === 'special') this._resolveChallenge();
+        else if (ac.mode === 'duel') {
           const humans = ac.participants.filter((i) => !r.players[i].isBot);
           if (humans.every((i) => ac.results.has(i))) this._resolveChallenge();
         } else if (ac.mode === 'global') {
@@ -666,7 +516,5 @@ window.P2PTransport = (function () {
     }
   }
 
-  return {
-    create: (onMessage) => new P2PClient(onMessage),
-  };
+  return { create: (onMessage) => new P2PClient(onMessage) };
 })();

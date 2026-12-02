@@ -4,10 +4,10 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const os = require('node:os');
 const QuizEngine = require('./public/quizzes.js');
+const DaeguMap = require('./public/daegu-map.js');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const GRID_SIZE = 8;
 
 const PLAYER_THEMES = [
   { color: '#FF5449', name: '코랄 레드', emoji: '🔴' },
@@ -109,9 +109,7 @@ class WSClient {
 
       const payload = Buffer.from(this.buffer.subarray(offset, offset + payloadLen));
       if (masked && maskKey) {
-        for (let i = 0; i < payload.length; i++) {
-          payload[i] ^= maskKey[i % 4];
-        }
+        for (let i = 0; i < payload.length; i++) payload[i] ^= maskKey[i % 4];
       }
 
       this.buffer = this.buffer.subarray(totalLen);
@@ -138,7 +136,7 @@ class WSClient {
   }
 }
 
-// ---------------- Room & Multiplayer Game Engine ----------------
+// ---------------- Room & Daegu Map Engine ----------------
 const rooms = new Map();
 
 function makeRoomCode() {
@@ -151,134 +149,6 @@ function makeRoomCode() {
   return code;
 }
 
-function createInitialBoard(playerCount) {
-  const board = Array.from({ length: GRID_SIZE }, () =>
-    Array.from({ length: GRID_SIZE }, () => ({ owner: -1, special: null, base: false }))
-  );
-
-  const starts =
-    playerCount === 2
-      ? [[0, 0], [7, 7]]
-      : playerCount === 3
-      ? [[0, 0], [0, 7], [7, 3]]
-      : [[0, 0], [0, 7], [7, 0], [7, 7]];
-
-  starts.forEach(([r, c], idx) => {
-    board[r][c].owner = idx;
-    board[r][c].base = true;
-  });
-
-  // Place special tiles away from corners
-  const candidates = [];
-  for (let r = 0; r < GRID_SIZE; r++) {
-    for (let c = 0; c < GRID_SIZE; c++) {
-      if (board[r][c].owner !== -1) continue;
-      candidates.push([r, c]);
-    }
-  }
-  for (let i = candidates.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
-  }
-
-  const specials = ['gold', 'gold', 'gold', 'gold', 'gold', 'bomb', 'bomb', 'bomb', 'mystery', 'mystery', 'mystery'];
-  specials.forEach((sp, i) => {
-    if (candidates[i]) {
-      const [r, c] = candidates[i];
-      board[r][c].special = sp;
-    }
-  });
-
-  return board;
-}
-
-function getAdjacentCells(r, c) {
-  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-  return dirs
-    .map(([dr, dc]) => [r + dr, c + dc])
-    .filter(([nr, nc]) => nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE);
-}
-
-function isValidMove(board, playerIndex, r, c) {
-  if (r < 0 || r >= GRID_SIZE || c < 0 || c >= GRID_SIZE) return false;
-  const cell = board[r][c];
-  if (cell.owner === playerIndex) return false;
-  if (cell.base && cell.owner !== -1) return false;
-  return getAdjacentCells(r, c).some(([nr, nc]) => board[nr][nc].owner === playerIndex);
-}
-
-function applyEncirclement(board, playerIndex) {
-  const visited = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(false));
-  const flipped = [];
-
-  for (let r = 0; r < GRID_SIZE; r++) {
-    for (let c = 0; c < GRID_SIZE; c++) {
-      if (visited[r][c] || board[r][c].owner === playerIndex) continue;
-      const queue = [[r, c]];
-      const component = [];
-      let touchesBorderOrBase = false;
-      visited[r][c] = true;
-
-      while (queue.length > 0) {
-        const [cr, cc] = queue.shift();
-        component.push([cr, cc]);
-        if (cr === 0 || cr === GRID_SIZE - 1 || cc === 0 || cc === GRID_SIZE - 1) {
-          touchesBorderOrBase = true;
-        }
-        if (board[cr][cc].base && board[cr][cc].owner !== -1) {
-          touchesBorderOrBase = true;
-        }
-        for (const [nr, nc] of getAdjacentCells(cr, cc)) {
-          if (!visited[nr][nc] && board[nr][nc].owner !== playerIndex) {
-            visited[nr][nc] = true;
-            queue.push([nr, nc]);
-          }
-        }
-      }
-
-      if (!touchesBorderOrBase && component.length > 0) {
-        for (const [fr, fc] of component) {
-          board[fr][fc].owner = playerIndex;
-          board[fr][fc].special = null;
-          flipped.push([fr, fc]);
-        }
-      }
-    }
-  }
-  return flipped;
-}
-
-function countTerritories(board, playerCount) {
-  const counts = Array(playerCount).fill(0);
-  for (let r = 0; r < GRID_SIZE; r++) {
-    for (let c = 0; c < GRID_SIZE; c++) {
-      const o = board[r][c].owner;
-      if (o >= 0 && o < playerCount) counts[o]++;
-    }
-  }
-  return counts;
-}
-
-function claimRandomAdjacent(board, playerIndex, count) {
-  const gained = [];
-  for (let k = 0; k < count; k++) {
-    const valid = [];
-    for (let r = 0; r < GRID_SIZE; r++) {
-      for (let c = 0; c < GRID_SIZE; c++) {
-        if (isValidMove(board, playerIndex, r, c)) valid.push([r, c]);
-      }
-    }
-    if (valid.length === 0) break;
-    const empties = valid.filter(([r, c]) => board[r][c].owner === -1);
-    const pool = empties.length > 0 ? empties : valid;
-    const [rr, cc] = pool[Math.floor(Math.random() * pool.length)];
-    board[rr][cc].owner = playerIndex;
-    board[rr][cc].special = null;
-    gained.push([rr, cc]);
-  }
-  return gained;
-}
-
 function broadcastRoom(room, msg) {
   room.players.forEach((p) => {
     if (p.client && !p.client.closed) p.client.send(msg);
@@ -286,6 +156,7 @@ function broadcastRoom(room, msg) {
 }
 
 function serializeRoom(room) {
+  const counts = room.regions ? DaeguMap.countTerritories(room.regions, room.players.length) : [];
   return {
     code: room.code,
     status: room.status,
@@ -295,7 +166,7 @@ function serializeRoom(room) {
     turnIndex: room.turnIndex,
     totalTurns: room.totalTurns,
     maxTotalTurns: room.maxTotalTurns,
-    board: room.board,
+    regions: room.regions,
     players: room.players.map((p, idx) => ({
       index: idx,
       id: p.id,
@@ -303,10 +174,9 @@ function serializeRoom(room) {
       isBot: p.isBot,
       color: PLAYER_THEMES[idx].color,
       emoji: PLAYER_THEMES[idx].emoji,
-      tiles: room.board ? countTerritories(room.board, room.players.length)[idx] : 0,
-      streak: p.streak || 0,
+      tiles: counts[idx] || 0,
     })),
-    log: room.log.slice(-8),
+    log: room.log.slice(-10),
   };
 }
 
@@ -316,9 +186,9 @@ function pushLog(room, text) {
 }
 
 function checkGameEnd(room) {
-  const counts = countTerritories(room.board, room.players.length);
+  const counts = DaeguMap.countTerritories(room.regions, room.players.length);
   const totalOccupied = counts.reduce((a, b) => a + b, 0);
-  if (room.totalTurns >= room.maxTotalTurns || totalOccupied >= GRID_SIZE * GRID_SIZE) {
+  if (room.totalTurns >= room.maxTotalTurns || totalOccupied >= DaeguMap.TOTAL) {
     room.status = 'finished';
     if (room.pendingTimer) { clearTimeout(room.pendingTimer); room.pendingTimer = null; }
     broadcastRoom(room, { type: 'game_over', state: serializeRoom(room) });
@@ -337,39 +207,26 @@ function advanceTurn(room, extraTurn = false) {
     if (checkGameEnd(room)) return;
   }
 
-  // Trigger global sudden event every 6 turns
   if (!extraTurn && room.totalTurns > 0 && room.totalTurns % 6 === 0 && !room.activeChallenge) {
     const humans = room.players.filter((p) => !p.isBot);
     if (humans.length > 0) {
-      startGlobalEvent(room);
+      const challenge = QuizEngine.generateChallenge();
+      room.activeChallenge = { mode: 'global', challenge, results: new Map(), startedAt: Date.now() };
+      pushLog(room, '⚡ 대구 전역 돌발 미션! 1등에게 +2구역 보너스!');
+      broadcastRoom(room, {
+        type: 'challenge_start',
+        mode: 'global',
+        challenge,
+        participants: humans.map((p) => p.index),
+        state: serializeRoom(room),
+      });
+      room.pendingTimer = setTimeout(() => resolveActiveChallenge(room), challenge.timeLimitMs + 1200);
       return;
     }
   }
 
   broadcastRoom(room, { type: 'state_update', state: serializeRoom(room) });
   scheduleBotIfNeeded(room);
-}
-
-function startGlobalEvent(room) {
-  const challenge = QuizEngine.generateChallenge();
-  room.activeChallenge = {
-    mode: 'global',
-    challenge,
-    results: new Map(),
-    startedAt: Date.now(),
-  };
-  pushLog(room, '⚡ 돌발 전체 미션 발동! 가장 먼저 성공하면 +2칸 보너스!');
-  broadcastRoom(room, {
-    type: 'challenge_start',
-    mode: 'global',
-    challenge,
-    participants: room.players.filter((p) => !p.isBot).map((p) => p.index),
-    state: serializeRoom(room),
-  });
-
-  room.pendingTimer = setTimeout(() => {
-    resolveActiveChallenge(room);
-  }, challenge.timeLimitMs + 1200);
 }
 
 function scheduleBotIfNeeded(room) {
@@ -379,62 +236,88 @@ function scheduleBotIfNeeded(room) {
 
   room.pendingTimer = setTimeout(() => {
     if (room.status !== 'playing' || room.activeChallenge) return;
-    const valid = [];
-    for (let r = 0; r < GRID_SIZE; r++) {
-      for (let c = 0; c < GRID_SIZE; c++) {
-        if (isValidMove(room.board, active.index, r, c)) valid.push([r, c]);
-      }
-    }
-    if (valid.length === 0) {
-      advanceTurn(room, false);
-      return;
-    }
-    // Bot prefers special > empty > enemy
+    const valid = DaeguMap.getValidMoves(room.regions, active.index);
+    if (!valid.length) return advanceTurn(room, false);
     valid.sort((a, b) => {
-      const ca = room.board[a[0]][a[1]];
-      const cb = room.board[b[0]][b[1]];
+      const ca = room.regions[a];
+      const cb = room.regions[b];
       const sa = ca.special ? 3 : ca.owner === -1 ? 2 : 1;
       const sb = cb.special ? 3 : cb.owner === -1 ? 2 : 1;
       return sb - sa + (Math.random() - 0.5);
     });
-    const [r, c] = valid[0];
-    handleSelectTile(room, active.index, r, c);
+    handleSelectRegion(room, active.index, valid[0]);
   }, 850);
 }
 
-function handleSelectTile(room, playerIndex, r, c) {
+function applyCaptureSuccess(room, winnerIndex, regionId, special) {
+  const actor = room.players[winnerIndex];
+  const meta = DaeguMap.REGION_MAP[regionId];
+  let extraTurn = false;
+  let effectText = '';
+
+  room.regions[regionId].owner = winnerIndex;
+  room.regions[regionId].special = null;
+
+  if (special === 'bomb') {
+    let blasted = 0;
+    meta.neighbors.forEach((nId) => {
+      const nb = room.regions[nId];
+      if (nb && (!nb.base || nb.owner === winnerIndex) && nb.owner !== winnerIndex) {
+        nb.owner = winnerIndex;
+        nb.special = null;
+        blasted++;
+      }
+    });
+    effectText = ` 💣 인접 구역 동시 점령 (+${blasted}곳)!`;
+  } else if (special === 'gold') {
+    const bonus = DaeguMap.claimRandomAdjacent(room.regions, winnerIndex, 1);
+    effectText = bonus.length ? ` ★ 황금 랜드마크 (+${DaeguMap.REGION_MAP[bonus[0]].name} 추가)!` : ' ★ 황금 랜드마크 점령!';
+  } else if (special === 'mystery') {
+    if (Math.random() < 0.5) {
+      extraTurn = true;
+      effectText = ' ❓ 미스터리 효과: 한 번 더 턴!';
+    } else {
+      const bonus = DaeguMap.claimRandomAdjacent(room.regions, winnerIndex, 2);
+      effectText = ` ❓ 미스터리 효과: +${bonus.length}구역 확장!`;
+    }
+  }
+
+  const enc = DaeguMap.applyEncirclement(room.regions, winnerIndex);
+  if (enc.length) effectText += ` · 포위 점령 +${enc.length}곳!`;
+
+  pushLog(room, `${actor.name}님 [${meta.name}] 점령!${effectText}`);
+  advanceTurn(room, extraTurn);
+}
+
+function handleSelectRegion(room, playerIndex, regionId) {
   if (room.status !== 'playing' || room.activeChallenge) return;
   if (room.turnIndex !== playerIndex) return;
-  if (!isValidMove(room.board, playerIndex, r, c)) return;
+  if (!DaeguMap.isValidMove(room.regions, playerIndex, regionId)) return;
 
   const actor = room.players[playerIndex];
-  const cell = room.board[r][c];
+  const cell = room.regions[regionId];
+  const meta = DaeguMap.REGION_MAP[regionId];
 
-  // Empty normal tile -> instant capture
   if (cell.owner === -1 && !cell.special) {
     cell.owner = playerIndex;
-    const enc = applyEncirclement(room.board, playerIndex);
-    pushLog(room, `${actor.name}님이 (${r + 1},${c + 1}) 점령${enc.length ? ` + 포위 ${enc.length}칸!` : ''}`);
+    const enc = DaeguMap.applyEncirclement(room.regions, playerIndex);
+    pushLog(room, `${actor.name}님이 [${meta.name}] 점령${enc.length ? ` + 포위 ${enc.length}곳!` : ''}`);
     advanceTurn(room, false);
     return;
   }
 
-  // Bot on special or bot vs bot -> auto resolve quickly
   const isEnemy = cell.owner !== -1 && cell.owner !== playerIndex;
   const defender = isEnemy ? room.players[cell.owner] : null;
 
   if (actor.isBot && (!defender || defender.isBot)) {
-    const botSuccess = Math.random() < 0.65;
-    if (botSuccess) {
-      applyCaptureSuccess(room, playerIndex, r, c, cell.special);
-    } else {
-      pushLog(room, `${actor.name}님이 미션 실패!`);
+    if (Math.random() < 0.65) applyCaptureSuccess(room, playerIndex, regionId, cell.special);
+    else {
+      pushLog(room, `${actor.name}님이 [${meta.name}] 미션 실패!`);
       advanceTurn(room, false);
     }
     return;
   }
 
-  // Trigger challenge (solo special OR head-to-head duel)
   const challenge = QuizEngine.generateChallenge();
   const isDuel = isEnemy;
   const participants = isDuel ? [playerIndex, defender.index] : [playerIndex];
@@ -443,8 +326,7 @@ function handleSelectTile(room, playerIndex, r, c) {
     mode: isDuel ? 'duel' : 'special',
     attackerIndex: playerIndex,
     defenderIndex: defender ? defender.index : -1,
-    r,
-    c,
+    regionId,
     special: cell.special,
     challenge,
     participants,
@@ -452,12 +334,12 @@ function handleSelectTile(room, playerIndex, r, c) {
     startedAt: Date.now(),
   };
 
-  // If one side is a bot in a duel, pre-schedule bot answer
   if (isDuel && (actor.isBot || defender.isBot)) {
     const botIdx = actor.isBot ? playerIndex : defender.index;
-    const botTime = 2400 + Math.floor(Math.random() * 3200);
-    const botOk = Math.random() < 0.68;
-    room.activeChallenge.results.set(botIdx, { success: botOk, timeMs: botTime, simulated: true });
+    room.activeChallenge.results.set(botIdx, {
+      success: Math.random() < 0.68,
+      timeMs: 2400 + Math.floor(Math.random() * 3200),
+    });
   }
 
   broadcastRoom(room, {
@@ -465,63 +347,14 @@ function handleSelectTile(room, playerIndex, r, c) {
     mode: room.activeChallenge.mode,
     attackerIndex: playerIndex,
     defenderIndex: defender ? defender.index : -1,
-    r,
-    c,
+    regionId,
+    regionName: meta.name,
     special: cell.special,
     challenge,
     participants,
   });
 
-  room.pendingTimer = setTimeout(() => {
-    resolveActiveChallenge(room);
-  }, challenge.timeLimitMs + 1200);
-}
-
-function applyCaptureSuccess(room, winnerIndex, r, c, special) {
-  const actor = room.players[winnerIndex];
-  let extraTurn = false;
-  let effectText = '';
-
-  room.board[r][c].owner = winnerIndex;
-  room.board[r][c].special = null;
-
-  if (special === 'bomb') {
-    let blasted = 0;
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE) {
-          if (!room.board[nr][nc].base || room.board[nr][nc].owner === winnerIndex) {
-            if (room.board[nr][nc].owner !== winnerIndex) {
-              room.board[nr][nc].owner = winnerIndex;
-              room.board[nr][nc].special = null;
-              blasted++;
-            }
-          }
-        }
-      }
-    }
-    effectText = ` 💣 폭탄 발동 (+${blasted}칸)!`;
-  } else if (special === 'gold') {
-    const bonus = claimRandomAdjacent(room.board, winnerIndex, 1);
-    effectText = bonus.length ? ' ★ 황금 보너스 (+1칸 추가)!' : ' ★ 황금 땅 점령!';
-  } else if (special === 'mystery') {
-    const roll = Math.random();
-    if (roll < 0.5) {
-      extraTurn = true;
-      effectText = ' ❓ 미스터리 효과: 한 번 더 턴!';
-    } else {
-      const bonus = claimRandomAdjacent(room.board, winnerIndex, 2);
-      effectText = ` ❓ 미스터리 효과: +${bonus.length}칸 확장!`;
-    }
-  }
-
-  const enc = applyEncirclement(room.board, winnerIndex);
-  if (enc.length) effectText += ` · 포위 +${enc.length}칸!`;
-
-  pushLog(room, `${actor.name}님 성공!${effectText}`);
-  advanceTurn(room, extraTurn);
+  room.pendingTimer = setTimeout(() => resolveActiveChallenge(room), challenge.timeLimitMs + 1200);
 }
 
 function resolveActiveChallenge(room) {
@@ -534,30 +367,27 @@ function resolveActiveChallenge(room) {
     let winnerIdx = -1;
     let bestTime = Infinity;
     for (const [pIdx, res] of ac.results.entries()) {
-      if (res.success && res.timeMs < bestTime) {
-        bestTime = res.timeMs;
-        winnerIdx = pIdx;
-      }
+      if (res.success && res.timeMs < bestTime) { bestTime = res.timeMs; winnerIdx = pIdx; }
     }
     if (winnerIdx !== -1) {
-      const gained = claimRandomAdjacent(room.board, winnerIdx, 2);
-      const enc = applyEncirclement(room.board, winnerIdx);
-      const winner = room.players[winnerIdx];
-      pushLog(room, `⚡ 돌발 미션 1등: ${winner.name}님 (${(bestTime / 1000).toFixed(2)}초) +${gained.length + enc.length}칸!`);
+      const gained = DaeguMap.claimRandomAdjacent(room.regions, winnerIdx, 2);
+      const enc = DaeguMap.applyEncirclement(room.regions, winnerIdx);
+      const w = room.players[winnerIdx];
+      pushLog(room, `⚡ 돌발 미션 1등: ${w.name}님 (+${gained.length + enc.length}곳)!`);
       broadcastRoom(room, {
         type: 'challenge_resolved',
         mode: 'global',
         winnerIndex: winnerIdx,
-        summary: `${winner.name}님이 ${(bestTime / 1000).toFixed(2)}초로 돌발 미션 우승! (+${gained.length + enc.length}칸)`,
+        summary: `${w.name}님이 ${(bestTime / 1000).toFixed(2)}초로 돌발 미션 우승!`,
         state: serializeRoom(room),
       });
     } else {
-      pushLog(room, '⚡ 돌발 미션: 성공한 플레이어가 없습니다.');
+      pushLog(room, '⚡ 돌발 미션 성공자가 없습니다.');
       broadcastRoom(room, {
         type: 'challenge_resolved',
         mode: 'global',
         winnerIndex: -1,
-        summary: '아무도 돌발 미션을 성공하지 못했습니다!',
+        summary: '돌발 미션 성공자가 없습니다!',
         state: serializeRoom(room),
       });
     }
@@ -565,6 +395,7 @@ function resolveActiveChallenge(room) {
     return;
   }
 
+  const meta = DaeguMap.REGION_MAP[ac.regionId];
   if (ac.mode === 'special') {
     const res = ac.results.get(ac.attackerIndex);
     const actor = room.players[ac.attackerIndex];
@@ -573,11 +404,11 @@ function resolveActiveChallenge(room) {
         type: 'challenge_resolved',
         mode: 'special',
         winnerIndex: ac.attackerIndex,
-        summary: `${actor.name}님이 ${(res.timeMs / 1000).toFixed(2)}초 만에 특수 타일 정복!`,
+        summary: `${actor.name}님 [${meta.name}] 정복!`,
       });
-      applyCaptureSuccess(room, ac.attackerIndex, ac.r, ac.c, ac.special);
+      applyCaptureSuccess(room, ac.attackerIndex, ac.regionId, ac.special);
     } else {
-      pushLog(room, `${actor.name}님이 특수 타일 미션에 실패했습니다.`);
+      pushLog(room, `${actor.name}님 [${meta.name}] 미션 실패!`);
       broadcastRoom(room, {
         type: 'challenge_resolved',
         mode: 'special',
@@ -589,33 +420,27 @@ function resolveActiveChallenge(room) {
     return;
   }
 
-  // Head-to-head Duel
   const attRes = ac.results.get(ac.attackerIndex) || { success: false, timeMs: 99999 };
   const defRes = ac.results.get(ac.defenderIndex) || { success: false, timeMs: 99999 };
-  const attacker = room.players[ac.attackerIndex];
-  const defender = room.players[ac.defenderIndex];
+  const att = room.players[ac.attackerIndex];
+  const def = room.players[ac.defenderIndex];
+  const attWins = (attRes.success && !defRes.success) || (attRes.success && defRes.success && attRes.timeMs < defRes.timeMs);
 
-  let attackerWins = false;
-  if (attRes.success && !defRes.success) attackerWins = true;
-  else if (attRes.success && defRes.success && attRes.timeMs < defRes.timeMs) attackerWins = true;
-
-  if (attackerWins) {
-    const summary = `${attacker.name}님 공격 성공! (${(attRes.timeMs / 1000).toFixed(2)}초 vs ${defRes.success ? (defRes.timeMs / 1000).toFixed(2) + '초' : '실패'})`;
+  if (attWins) {
     broadcastRoom(room, {
       type: 'challenge_resolved',
       mode: 'duel',
       winnerIndex: ac.attackerIndex,
-      summary,
+      summary: `${att.name}님 [${meta.name}] 탈환 성공! (${(attRes.timeMs / 1000).toFixed(2)}초)`,
     });
-    applyCaptureSuccess(room, ac.attackerIndex, ac.r, ac.c, ac.special);
+    applyCaptureSuccess(room, ac.attackerIndex, ac.regionId, ac.special);
   } else {
-    const summary = `${defender.name}님 방어 성공! (${defRes.success ? (defRes.timeMs / 1000).toFixed(2) + '초' : '시간 초과'})`;
-    pushLog(room, `🛡️ ${defender.name}님이 ${attacker.name}님의 공격을 막아냈습니다!`);
+    pushLog(room, `🛡️ ${def.name}님이 [${meta.name}]을(를) 지켜냈습니다!`);
     broadcastRoom(room, {
       type: 'challenge_resolved',
       mode: 'duel',
       winnerIndex: ac.defenderIndex,
-      summary,
+      summary: `${def.name}님 [${meta.name}] 방어 성공!`,
     });
     advanceTurn(room, false);
   }
@@ -625,14 +450,13 @@ function handleWSMessage(client, msg) {
   if (msg.type === 'create_room') {
     const code = makeRoomCode();
     const maxPlayers = Math.min(4, Math.max(2, Number(msg.maxPlayers) || 2));
-    const turnsPerPlayer = Math.min(25, Math.max(8, Number(msg.turnsPerPlayer) || 14));
+    const turnsPerPlayer = Math.min(20, Math.max(6, Number(msg.turnsPerPlayer) || 10));
     const player = {
       index: 0,
       id: client.id,
       name: (String(msg.name || '플레이어 1').trim() || '플레이어 1').slice(0, 12),
       isBot: false,
       client,
-      streak: 0,
     };
     const room = {
       code,
@@ -641,7 +465,7 @@ function handleWSMessage(client, msg) {
       turnsPerPlayer,
       hostId: client.id,
       players: [player],
-      board: null,
+      regions: null,
       turnIndex: 0,
       totalTurns: 0,
       maxTotalTurns: maxPlayers * turnsPerPlayer,
@@ -663,15 +487,13 @@ function handleWSMessage(client, msg) {
     if (room.players.length >= room.maxPlayers) return client.send({ type: 'error', message: '방 인원이 가득 찼습니다.' });
 
     const idx = room.players.length;
-    const player = {
+    room.players.push({
       index: idx,
       id: client.id,
       name: (String(msg.name || `플레이어 ${idx + 1}`).trim() || `플레이어 ${idx + 1}`).slice(0, 12),
       isBot: false,
       client,
-      streak: 0,
-    };
-    room.players.push(player);
+    });
     client.roomCode = code;
     client.send({ type: 'room_joined', playerIndex: idx, state: serializeRoom(room) });
     broadcastRoom(room, { type: 'room_update', state: serializeRoom(room) });
@@ -683,65 +505,45 @@ function handleWSMessage(client, msg) {
   const me = room.players.find((p) => p.id === client.id);
   if (!me) return;
 
-  if (msg.type === 'add_bot') {
-    if (room.hostId !== client.id || room.status !== 'waiting') return;
+  if (msg.type === 'add_bot' && room.hostId === client.id && room.status === 'waiting') {
     if (room.players.length >= room.maxPlayers) return;
     const idx = room.players.length;
-    room.players.push({
-      index: idx,
-      id: `bot-${idx}-${Date.now()}`,
-      name: `AI 봇 ${idx}`,
-      isBot: true,
-      client: null,
-      streak: 0,
-    });
+    room.players.push({ index: idx, id: `bot-${idx}-${Date.now()}`, name: `AI 봇 ${idx}`, isBot: true, client: null });
     broadcastRoom(room, { type: 'room_update', state: serializeRoom(room) });
     return;
   }
 
-  if (msg.type === 'start_game') {
-    if (room.hostId !== client.id || room.status !== 'waiting') return;
-    if (room.players.length < 2) {
-      return client.send({ type: 'error', message: '최소 2명 이상 필요합니다. (AI 봇 추가 가능)' });
-    }
+  if (msg.type === 'start_game' && room.hostId === client.id && room.status === 'waiting') {
+    if (room.players.length < 2) return client.send({ type: 'error', message: '최소 2명 이상 필요합니다.' });
     room.status = 'playing';
-    room.board = createInitialBoard(room.players.length);
+    room.regions = DaeguMap.createInitialState(room.players.length);
     room.turnIndex = 0;
     room.totalTurns = 0;
     room.maxTotalTurns = room.players.length * room.turnsPerPlayer;
     room.log = [];
-    pushLog(room, '🎮 게임이 시작되었습니다! 인접한 칸을 터치해 땅을 넓히세요.');
+    pushLog(room, '🗺️ 대구 영토 쟁탈전 시작! 인접한 대구 지역을 터치해 확장하세요.');
     broadcastRoom(room, { type: 'game_start', state: serializeRoom(room) });
     scheduleBotIfNeeded(room);
     return;
   }
 
   if (msg.type === 'select_tile') {
-    handleSelectTile(room, me.index, Number(msg.r), Number(msg.c));
+    handleSelectRegion(room, me.index, String(msg.regionId || ''));
     return;
   }
 
   if (msg.type === 'challenge_submit') {
     const ac = room.activeChallenge;
-    if (!ac) return;
-    if (ac.results.has(me.index)) return;
+    if (!ac || ac.results.has(me.index)) return;
     const timeMs = Math.max(150, Math.min(ac.challenge.timeLimitMs, Number(msg.timeMs) || (Date.now() - ac.startedAt)));
     ac.results.set(me.index, { success: Boolean(msg.success), timeMs });
-
-    if (ac.mode === 'special') {
-      resolveActiveChallenge(room);
-    } else if (ac.mode === 'duel') {
-      const humanParticipants = ac.participants.filter((idx) => !room.players[idx].isBot);
-      const allHumansDone = humanParticipants.every((idx) => ac.results.has(idx));
-      if (allHumansDone) resolveActiveChallenge(room);
+    if (ac.mode === 'special') resolveActiveChallenge(room);
+    else if (ac.mode === 'duel') {
+      const humans = ac.participants.filter((i) => !room.players[i].isBot);
+      if (humans.every((i) => ac.results.has(i))) resolveActiveChallenge(room);
     } else if (ac.mode === 'global') {
       const humans = room.players.filter((p) => !p.isBot);
-      if (msg.success) {
-        // First correct wins immediately!
-        resolveActiveChallenge(room);
-      } else if (humans.every((p) => ac.results.has(p.index))) {
-        resolveActiveChallenge(room);
-      }
+      if (msg.success || humans.every((p) => ac.results.has(p.index))) resolveActiveChallenge(room);
     }
     return;
   }
@@ -769,7 +571,6 @@ function handleWSClose(client) {
         if (nextHuman) room.hostId = nextHuman.id;
       }
     } else {
-      // Convert disconnected player to AI bot so game continues smoothly
       p.isBot = true;
       p.client = null;
       p.name = `${p.name} (AI)`;
@@ -807,15 +608,9 @@ const server = http.createServer((req, res) => {
 });
 
 server.on('upgrade', (req, socket) => {
-  if ((req.url || '').split('?')[0] !== '/ws') {
-    socket.destroy();
-    return;
-  }
+  if ((req.url || '').split('?')[0] !== '/ws') return socket.destroy();
   const key = req.headers['sec-websocket-key'];
-  if (!key) {
-    socket.destroy();
-    return;
-  }
+  if (!key) return socket.destroy();
   const accept = crypto
     .createHash('sha1')
     .update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
@@ -845,9 +640,8 @@ function getLocalIPs() {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n🎮 LAND QUIZ CLASH 서버가 실행 중입니다!`);
+  console.log(`\n🗺️ 대구 땅따먹기 퀴즈배틀 서버 실행 중!`);
   console.log(`   - PC 접속:     http://localhost:${PORT}`);
-  const ips = getLocalIPs();
-  ips.forEach((ip) => console.log(`   - 모바일 접속: http://${ip}:${PORT}`));
+  getLocalIPs().forEach((ip) => console.log(`   - 모바일 접속: http://${ip}:${PORT}`));
   console.log('');
 });

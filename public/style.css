@@ -165,37 +165,33 @@ html, body {
   gap: 18px;
 }
 
-/* Animated 3x3 Mini Board Emblem */
-.mini-board-preview {
-  width: 126px;
-  height: 126px;
+/* Animated Daegu Emblem on Home */
+.daegu-emblem-box {
+  width: 156px;
+  height: 156px;
   padding: 8px;
-  border-radius: 20px;
+  border-radius: 24px;
   background: var(--board-tray);
   border: 3px solid var(--border);
   box-shadow: 0 6px 0 var(--border);
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-  transform: rotate(-3deg);
+  transform: rotate(-2.5deg);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.mp-tile {
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-  font-size: 15px;
-  animation: miniBreathe 3.2s ease-in-out infinite;
+.daegu-emblem-box:hover {
+  transform: rotate(0deg) scale(1.04);
 }
-.mp-tile.c1 { background: #ff5449; box-shadow: 0 3px 0 #c9332a; }
-.mp-tile.c2 { background: #2b7fff; box-shadow: 0 3px 0 #1a5ac4; animation-delay: 0.4s; }
-.mp-tile.c3 { background: #14b87a; box-shadow: 0 3px 0 #0b8556; animation-delay: 0.8s; }
-.mp-tile.cg { background: #ffb020; box-shadow: 0 3px 0 #cc8400; animation-delay: 1.2s; }
-.mp-tile.cb { background: #272f46; box-shadow: 0 3px 0 #0f1320; animation-delay: 1.6s; }
 
-@keyframes miniBreathe {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
+.emblem-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.emblem-poly {
+  stroke: var(--border);
+  stroke-width: 7;
+  stroke-linejoin: round;
 }
 
 .version-tag {
@@ -246,9 +242,53 @@ html, body {
 
 .mode-switcher {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 16px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 15px;
+}
+
+.mode-pill.accent-tab.active {
+  background: #ffb020;
+  color: #1e2433;
+}
+
+.preview-hint {
+  background: var(--surface-2);
+  border: 2px solid var(--border-light);
+  border-radius: 11px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.preview-map-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-height: 290px;
+  margin: 0 auto;
+  background: var(--board-tray);
+  border: 2.5px solid var(--border);
+  border-radius: 16px;
+  padding: 6px;
+  overflow: hidden;
+}
+
+.juice-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.juice-badges span {
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-light);
+  padding: 4px 8px;
+  border-radius: 999px;
 }
 
 .mode-pill {
@@ -547,6 +587,29 @@ input[type="text"]:focus {
   box-shadow: var(--shadow-sm);
 }
 
+.turn-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.combo-pill {
+  font-family: var(--font-display);
+  font-size: 13px;
+  background: #ffb020;
+  color: #1e2433;
+  border: 2px solid var(--border);
+  padding: 2px 8px;
+  border-radius: 999px;
+  animation: comboBounce 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes comboBounce {
+  0% { transform: scale(0.4) rotate(-8deg); }
+  65% { transform: scale(1.18) rotate(3deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
 .turn-badge {
   display: flex;
   align-items: center;
@@ -741,7 +804,201 @@ input[type="text"]:focus {
   100% { transform: scale(1) rotate(0); }
 }
 
-/* FX Layer (Particles + Floating Tile Callouts) */
+/* Daegu Interactive SVG Map */
+.map-frame {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+.map-region-tip {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 4;
+  background: rgba(255, 253, 249, 0.92);
+  color: #1e2433;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  pointer-events: none;
+  max-width: calc(100% - 20px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-theme="dark"] .map-region-tip {
+  background: rgba(30, 36, 54, 0.92);
+  color: #f4f1ea;
+}
+
+.daegu-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+}
+
+.region-group {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s ease;
+}
+
+.region-poly {
+  fill: var(--tile-empty);
+  stroke: var(--border);
+  stroke-width: 3.2;
+  stroke-linejoin: round;
+  transition: fill 0.22s ease, stroke 0.18s ease, stroke-width 0.18s ease;
+}
+
+.region-group.special-gold .region-poly { fill: #ffd66b; }
+.region-group.special-bomb .region-poly { fill: #333d5c; }
+.region-group.special-mystery .region-poly { fill: #a78bfa; }
+
+.region-group.valid {
+  cursor: pointer;
+}
+
+.region-group.valid .region-poly {
+  stroke: var(--active-color, #ff5449);
+  stroke-width: 5;
+  stroke-dasharray: 9 5;
+  animation: dashMarch 0.9s linear infinite;
+}
+
+.region-group.valid.enemy-valid .region-poly {
+  stroke: #ffffff;
+  stroke-width: 5.5;
+}
+
+@keyframes dashMarch {
+  to { stroke-dashoffset: -14; }
+}
+
+.region-group.valid:hover {
+  transform: scale(1.035);
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.25));
+}
+
+.region-group.valid:active {
+  transform: scale(0.95);
+}
+
+.region-group.region-pop {
+  animation: regionHitPop 0.46s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes regionHitPop {
+  0% { transform: scale(0.82); filter: brightness(2.1); }
+  55% { transform: scale(1.07); filter: brightness(1.18); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+.region-label {
+  font-family: var(--font-display);
+  font-size: 15px;
+  fill: var(--ink);
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+
+.region-group.owned .region-label,
+.region-group.special-bomb .region-label,
+.region-group.special-mystery .region-label {
+  fill: #ffffff;
+  paint-order: stroke;
+  stroke: rgba(15, 23, 42, 0.55);
+  stroke-width: 3px;
+}
+
+.region-icon {
+  font-size: 16px;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+
+/* Shockwave Ring Animation */
+.fx-shockwave {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  box-shadow: 0 0 0 2px var(--ink);
+  animation: shockExpand 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes shockExpand {
+  0% { transform: scale(0.4); opacity: 0.95; }
+  100% { transform: scale(4.2); opacity: 0; }
+}
+
+/* Side Panel Tabs */
+.side-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-bottom: 12px;
+  background: var(--surface-2);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-light);
+}
+
+.side-tab {
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 7px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.side-tab.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 2px 0 rgba(30, 36, 51, 0.16);
+}
+
+.side-tab-panel { display: none; }
+.side-tab-panel.active { display: block; animation: panelSlide 0.18s ease; }
+
+.landmark-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 310px;
+  overflow-y: auto;
+}
+
+.lm-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-light);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lm-item strong { font-size: 13px; display: block; }
+.lm-item small { color: var(--ink-soft); font-size: 11px; }
+
 .fx-layer, .reaction-layer {
   position: absolute;
   inset: 0;
@@ -1222,16 +1479,15 @@ input[type="text"]:focus {
 @media (max-width: 860px) {
   .app-shell { padding: 8px 10px 18px; }
   .home-stage { grid-template-columns: 1fr; gap: 16px; padding-top: 6px; }
-  .title-showcase { flex-direction: row; align-items: center; gap: 14px; }
-  .mini-board-preview { width: 88px; height: 88px; padding: 6px; flex-shrink: 0; }
-  .mp-tile { font-size: 12px; }
-  .title-copy h1 { font-size: 28px; margin-bottom: 6px; }
-  .title-copy p { font-size: 12.5px; }
+  .title-showcase { flex-direction: row; align-items: center; gap: 12px; }
+  .daegu-emblem-box { width: 92px; height: 92px; padding: 5px; flex-shrink: 0; }
+  .title-copy h1 { font-size: 27px; margin-bottom: 5px; }
+  .title-copy p { font-size: 12px; }
+  .mode-pill .mp-title { font-size: 14px; }
+  .mode-pill .mp-sub { font-size: 10px; }
   .game-layout { grid-template-columns: 1fr; gap: 10px; }
   .mobile-scores { display: grid; }
-  .side-panel { display: none; }
-  .board-frame { padding: 7px; border-radius: 18px; }
-  .board-grid { gap: 4px; }
-  .tile { border-radius: 8px; }
+  .side-panel { display: block; }
+  .board-frame { padding: 6px; border-radius: 18px; }
   .online-grid { grid-template-columns: 1fr; }
 }
