@@ -1,0 +1,9 @@
+{
+  "name": "land-quiz-clash",
+  "version": "1.0.0",
+  "description": "웹·모바일 반응형 땅따먹기 퀴즈 & 미니 미션 배틀 게임",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

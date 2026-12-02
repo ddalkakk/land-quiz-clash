@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LAND QUIZ CLASH · 땅따먹기 퀴즈 배틀</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-theme="light">
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand" id="btn-brand-home" title="홈으로">
+        <span class="brand-logo">🗺️</span>
+        <div class="brand-text">
+          <span class="brand-title">LAND QUIZ CLASH</span>
+          <span class="brand-sub">땅따먹기 퀴즈 배틀</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-help" title="게임 규칙">?</button>
+        <button class="icon-btn" id="btn-sound" title="소리 켜기/끄기">🔇</button>
+        <button class="icon-btn" id="btn-theme" title="라이트/다크 테마">🌙</button>
+      </div>
+    </header>
+
+    <!-- SCREEN 1: HOME -->
+    <main id="screen-home" class="screen active">
+      <section class="hero">
+        <div class="hero-pill">PC &amp; 모바일 반응형 · 7종 퀴즈 &amp; 미션</div>
+        <h1>땅을 넓히고,<br /><span>미션으로 뒤집어라!</span></h1>
+        <p class="hero-desc">
+          인접한 칸을 점령하고, 황금·폭탄 타일과 상대 땅에서는<br class="hide-sm" />
+          스피드 퀴즈 &amp; 순발력 미션으로 승부하세요.
+        </p>
+      </section>
+
+      <section class="mode-tabs" role="tablist">
+        <button class="mode-tab active" data-tab="solo">🤖 혼자 하기 (AI)</button>
+        <button class="mode-tab" data-tab="pass">📱 같은 기기 멀티</button>
+        <button class="mode-tab" data-tab="online">🌐 온라인 멀티</button>
+      </section>
+
+      <!-- Panel: Solo vs AI -->
+      <section id="panel-solo" class="mode-card active">
+        <div class="card-head">
+          <h2>AI 봇과 두뇌 땅따먹기</h2>
+          <p>언제든 멈출 수 있는 턴제 점령전! 상식·초성·암산·순발력 미션이 쏟아집니다.</p>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>내 닉네임</label>
+            <input type="text" id="solo-name" value="나" maxlength="10" />
+          </div>
+          <div class="field">
+            <label>참여 인원</label>
+            <div class="seg-group" id="solo-players">
+              <button class="seg active" data-val="2">2인</button>
+              <button class="seg" data-val="3">3인</button>
+              <button class="seg" data-val="4">4인</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>AI 난이도</label>
+            <div class="seg-group" id="solo-diff">
+              <button class="seg" data-val="easy">쉬움</button>
+              <button class="seg active" data-val="normal">보통</button>
+              <button class="seg" data-val="hard">어려움</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>게임 길이 (1인당 턴)</label>
+            <div class="seg-group" id="solo-turns">
+              <button class="seg" data-val="10">빠르게 (10턴)</button>
+              <button class="seg active" data-val="14">표준 (14턴)</button>
+              <button class="seg" data-val="20">길게 (20턴)</button>
+            </div>
+          </div>
+        </div>
+        <button class="primary-btn" id="btn-start-solo">게임 시작하기 →</button>
+      </section>
+
+      <!-- Panel: Pass & Play -->
+      <section id="panel-pass" class="mode-card">
+        <div class="card-head">
+          <h2>같은 기기로 번갈아 플레이</h2>
+          <p>폰이나 노트북 하나로 옆자리 친구와 조용히 대결하세요.</p>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>플레이어 수</label>
+            <div class="seg-group" id="pass-players">
+              <button class="seg active" data-val="2">2인</button>
+              <button class="seg" data-val="3">3인</button>
+              <button class="seg" data-val="4">4인</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>게임 길이 (1인당 턴)</label>
+            <div class="seg-group" id="pass-turns">
+              <button class="seg" data-val="10">10턴</button>
+              <button class="seg active" data-val="14">14턴</button>
+              <button class="seg" data-val="20">20턴</button>
+            </div>
+          </div>
+        </div>
+        <div class="nick-inputs" id="pass-nicks">
+          <input type="text" value="플레이어 1" maxlength="10" data-idx="0" />
+          <input type="text" value="플레이어 2" maxlength="10" data-idx="1" />
+        </div>
+        <button class="primary-btn" id="btn-start-pass">같은 기기 대전 시작 →</button>
+      </section>
+
+      <!-- Panel: Online Multiplayer -->
+      <section id="panel-online" class="mode-card">
+        <div class="card-head">
+          <h2>방 코드 실시간 멀티플레이</h2>
+          <p>상대 땅을 공격하면 <strong>실시간 동시 퀴즈 대결</strong>이 열립니다!</p>
+        </div>
+        <div class="field" style="margin-bottom: 14px;">
+          <label>내 닉네임</label>
+          <input type="text" id="online-name" value="학생1" maxlength="10" />
+        </div>
+        <div class="online-split">
+          <div class="online-box">
+            <h3>새 방 만들기</h3>
+            <div class="field">
+              <label>최대 인원</label>
+              <div class="seg-group" id="online-max">
+                <button class="seg active" data-val="2">2인</button>
+                <button class="seg" data-val="3">3인</button>
+                <button class="seg" data-val="4">4인</button>
+              </div>
+            </div>
+            <button class="primary-btn" id="btn-create-room">방 만들기</button>
+          </div>
+          <div class="online-box">
+            <h3>방 코드로 입장</h3>
+            <div class="field">
+              <label>4자리 방 코드</label>
+              <input type="text" id="online-code" placeholder="예: A7K2" maxlength="4" style="text-transform:uppercase; letter-spacing: 3px; font-weight:700; text-align:center;" />
+            </div>
+            <button class="secondary-btn" id="btn-join-room">입장하기</button>
+          </div>
+        </div>
+        <p id="online-error" class="error-msg hidden"></p>
+      </section>
+    </main>
+
+    <!-- SCREEN 2: ONLINE LOBBY -->
+    <main id="screen-lobby" class="screen">
+      <div class="lobby-card">
+        <div class="lobby-top">
+          <span class="lobby-label">방 코드 (친구에게 공유하세요)</span>
+          <div class="room-code-box">
+            <span id="lobby-code">----</span>
+            <button class="copy-btn" id="btn-copy-code">복사</button>
+          </div>
+        </div>
+        <div class="lobby-players" id="lobby-players"></div>
+        <div class="lobby-actions">
+          <button class="secondary-btn hidden" id="btn-add-bot">+ AI 봇 채우기</button>
+          <button class="primary-btn hidden" id="btn-lobby-start">게임 시작!</button>
+          <p id="lobby-wait-msg" class="wait-msg hidden">방장이 게임을 시작하길 기다리는 중...</p>
+        </div>
+        <button class="ghost-btn" id="btn-leave-lobby">나가기</button>
+      </div>
+    </main>
+
+    <!-- SCREEN 3: GAME -->
+    <main id="screen-game" class="screen">
+      <div class="game-layout">
+        <!-- Left / Center: Board Column -->
+        <div class="board-col">
+          <!-- Compact Top HUD (great for Mobile & Desktop) -->
+          <div class="game-hud">
+            <div class="turn-pill" id="hud-turn-pill">
+              <span class="turn-dot" id="hud-turn-dot"></span>
+              <span id="hud-turn-text">내 턴</span>
+            </div>
+            <div class="hud-meta">
+              <span class="turn-counter" id="hud-turn-counter">턴 1 / 28</span>
+              <button class="mini-btn" id="btn-quit-game">나가기</button>
+            </div>
+          </div>
+
+          <!-- Mobile Compact Score Strip -->
+          <div class="mobile-scores" id="mobile-scores"></div>
+
+          <!-- Live Toast Banner -->
+          <div class="toast-bar" id="toast-bar">인접한 칸을 터치해 땅을 넓히세요!</div>
+
+          <!-- 8x8 Board Wrapper -->
+          <div class="board-wrap">
+            <div class="board-grid" id="board-grid"></div>
+            <div class="reaction-layer" id="reaction-layer"></div>
+          </div>
+
+          <!-- Bottom Legend & Silent Reactions -->
+          <div class="board-footer">
+            <div class="legend-strip">
+              <span>👑 본진</span>
+              <span>★ 황금(+1칸)</span>
+              <span>💣 3×3폭탄</span>
+              <span>❓ 랜덤</span>
+            </div>
+            <div class="reaction-bar" id="reaction-bar">
+              <button data-emoji="🔥">🔥</button>
+              <button data-emoji="😱">😱</button>
+              <button data-emoji="😂">😂</button>
+              <button data-emoji="👏">👏</button>
+              <button data-emoji="💀">💀</button>
+              <button data-emoji="🤫">🤫</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Sidebar (Desktop) -->
+        <aside class="side-col">
+          <div class="side-card">
+            <div class="side-card-title">
+              <span>실시간 영토 순위</span>
+              <span class="room-tag hidden" id="side-room-tag"></span>
+            </div>
+            <div class="score-list" id="desktop-scores"></div>
+          </div>
+
+          <div class="side-card log-card">
+            <div class="side-card-title"><span>진행 기록</span></div>
+            <div class="log-list" id="game-log"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- MISSION / QUIZ MODAL -->
+  <div id="mission-overlay" class="modal-overlay hidden">
+    <div class="modal-card mission-card">
+      <div class="mission-top">
+        <span class="mission-badge" id="mission-badge">🎯 미션</span>
+        <div class="mission-duel-banner hidden" id="mission-duel-banner"></div>
+      </div>
+      <div class="timer-track">
+        <div class="timer-bar" id="mission-timer-bar"></div>
+      </div>
+      <h2 class="mission-title" id="mission-title">스피드 퀴즈</h2>
+      <p class="mission-prompt" id="mission-prompt"></p>
+      <div class="mission-body" id="mission-body"></div>
+      <div class="mission-footer" id="mission-footer"></div>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div id="gameover-overlay" class="modal-overlay hidden">
+    <div class="modal-card gameover-card">
+      <div class="trophy">🏆</div>
+      <h2 id="gameover-title">우승!</h2>
+      <p id="gameover-sub" class="gameover-sub"></p>
+      <div class="final-ranks" id="final-ranks"></div>
+      <div class="gameover-actions">
+        <button class="primary-btn" id="btn-rematch">다시 하기</button>
+        <button class="secondary-btn" id="btn-gameover-home">홈으로</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HELP MODAL -->
+  <div id="help-overlay" class="modal-overlay hidden">
+    <div class="modal-card help-card">
+      <h2>🗺️ 게임 방법</h2>
+      <ul class="help-list">
+        <li><strong>땅 넓히기:</strong> 내 영토와 상하좌우로 맞닿은 칸을 터치해 점령하세요.</li>
+        <li><strong>특수 타일 미션:</strong> ★(황금 +1칸), 💣(3×3 폭탄), ❓(추가 턴/확장) 타일은 퀴즈·미션에 성공하면 보너스가 터집니다!</li>
+        <li><strong>상대 땅 공격:</strong> 적의 칸을 누르면 퀴즈·미션 대결이 펼쳐집니다. 더 빠르고 정확하게 풀면 땅을 빼앗습니다!</li>
+        <li><strong>포위 점령:</strong> 상대 땅이나 빈 땅을 사방으로 완전히 둘러싸면 한 번에 내 영토로 흡수됩니다.</li>
+        <li><strong>돌발 전체 미션:</strong> 6턴마다 모두에게 깜짝 미션이 뜹니다. 1등에게 +2칸 보너스!</li>
+      </ul>
+      <button class="primary-btn" id="btn-close-help">알겠어요!</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="quizzes.js"></script>
+  <script src="sound.js"></script>
+  <script src="missions.js"></script>
+  <script src="p2p.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
