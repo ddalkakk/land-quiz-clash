@@ -175,6 +175,33 @@
           </div>
         </section>
       </div>
+
+      <!-- Balanced Home Bottom Strip -->
+      <section class="home-bottom-strip">
+        <div class="home-info-card">
+          <div class="hic-head"><span>🗺️</span> 대구 특수 랜드마크</div>
+          <div class="hic-chips">
+            <span class="chip-gold">★ 동성로·범어·수성못 (+1)</span>
+            <span class="chip-bomb">💣 팔공·두류·상인 (인접폭격)</span>
+            <span class="chip-mys">❓ 산격·대명·가창 (랜덤)</span>
+          </div>
+        </div>
+
+        <div class="home-info-card">
+          <div class="hic-head"><span>🎯</span> 13종 퀴즈 &amp; 순발력 미션</div>
+          <p class="hic-desc">상식·O/X·초성·국기·암산·기억력·폭탄피하기까지 중복 없이 출제됩니다.</p>
+          <button class="hic-try-btn" id="btn-try-mission">랜덤 미션 1문제 체험해보기 →</button>
+        </div>
+
+        <div class="home-info-card">
+          <div class="hic-head"><span>🏆</span> 나의 대구 정복 기록</div>
+          <div class="hic-stats">
+            <div><strong id="stat-wins">0</strong><span>우승</span></div>
+            <div><strong id="stat-best-tiles">0</strong><span>최다 구역</span></div>
+            <div><strong id="stat-best-combo">0</strong><span>최고 콤보</span></div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- SCREEN 2: ONLINE LOBBY -->
@@ -228,8 +255,12 @@
           <!-- Daegu Map Frame -->
           <div class="board-frame map-frame" id="board-frame">
             <div class="map-top-overlay">
-              <div class="map-region-tip" id="map-region-tip">대구광역시 · 인접한 구역을 터치해 확장하세요</div>
-              <button class="map-zoom-btn" id="btn-map-zoom" title="도심 확대 / 전체 보기">🔍 도심 확대</button>
+              <div class="map-region-tip" id="map-region-tip">대구광역시 · 드래그로 이동, 휠/버튼으로 확대</div>
+              <div class="map-zoom-controls">
+                <button class="map-zoom-btn sq" id="btn-zoom-in" title="확대">+</button>
+                <button class="map-zoom-btn sq" id="btn-zoom-out" title="축소">−</button>
+                <button class="map-zoom-btn" id="btn-map-zoom" title="도심 확대 / 전체 보기">🔍 도심</button>
+              </div>
             </div>
             <svg viewBox="0 0 600 600" id="daegu-svg" class="daegu-svg"></svg>
             <div class="fx-layer" id="fx-layer"></div>

@@ -18,22 +18,187 @@
   let botTimer = null;
   let lastConfig = null;
   let comboCount = 0;
-  let downtownZoom = false;
 
-  const VIEW_FULL = [0, 0, 600, 600];
-  const VIEW_DOWNTOWN = [180, 125, 290, 245];
+  const VIEW_FULL = { x: 0, y: 0, w: 600, h: 600 };
+  const VIEW_DOWNTOWN = { x: 185, y: 130, w: 280, h: 280 };
+  let mapView = { ...VIEW_FULL };
+  let justDragged = false;
 
-  function getActiveViewBox(layerId) {
-    if (layerId === 'fx-layer' && downtownZoom) return VIEW_DOWNTOWN;
-    return VIEW_FULL;
+  function clampView(v) {
+    const w = Math.max(180, Math.min(600, v.w));
+    const h = w; // keep 1:1 square aspect ratio
+    const x = Math.max(0, Math.min(600 - w, v.x));
+    const y = Math.max(0, Math.min(600 - h, v.y));
+    return { x, y, w, h };
+  }
+
+  function applyMapView(v) {
+    mapView = clampView(v);
+    const svg = $('daegu-svg');
+    if (svg) {
+      svg.setAttribute('viewBox', `${mapView.x.toFixed(1)} ${mapView.y.toFixed(1)} ${mapView.w.toFixed(1)} ${mapView.h.toFixed(1)}`);
+      svg.classList.toggle('pannable', mapView.w < 595);
+    }
+    const zoomBtn = $('btn-map-zoom');
+    if (zoomBtn) {
+      zoomBtn.textContent = mapView.w < 460 ? '🗺️ 전체' : '🔍 도심';
+    }
+  }
+
+  function zoomMapBy(factor, anchorX = mapView.x + mapView.w / 2, anchorY = mapView.y + mapView.h / 2) {
+    const newW = Math.max(180, Math.min(600, mapView.w * factor));
+    const ratio = newW / mapView.w;
+    const newX = anchorX - (anchorX - mapView.x) * ratio;
+    const newY = anchorY - (anchorY - mapView.y) * ratio;
+    applyMapView({ x: newX, y: newY, w: newW, h: newW });
+  }
+
+  function initMapPanZoom() {
+    const svg = $('daegu-svg');
+    if (!svg) return;
+
+    let dragging = false;
+    let startClientX = 0, startClientY = 0;
+    let startViewX = 0, startViewY = 0;
+    let movedDist = 0;
+    let pinchStartDist = 0;
+    let pinchStartW = 600;
+
+    function clientToSvg(clientX, clientY) {
+      const rect = svg.getBoundingClientRect();
+      return {
+        x: mapView.x + ((clientX - rect.left) / rect.width) * mapView.w,
+        y: mapView.y + ((clientY - rect.top) / rect.height) * mapView.h,
+      };
+    }
+
+    // Mouse drag pan
+    svg.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || mapView.w >= 595) return;
+      dragging = true;
+      movedDist = 0;
+      startClientX = e.clientX;
+      startClientY = e.clientY;
+      startViewX = mapView.x;
+      startViewY = mapView.y;
+      svg.classList.add('panning');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startClientX;
+      const dy = e.clientY - startClientY;
+      movedDist = Math.hypot(dx, dy);
+      if (movedDist >= 5) {
+        const rect = svg.getBoundingClientRect();
+        const scaleX = mapView.w / rect.width;
+        const scaleY = mapView.h / rect.height;
+        applyMapView({ x: startViewX - dx * scaleX, y: startViewY - dy * scaleY, w: mapView.w, h: mapView.h });
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!dragging) return;
+      dragging = false;
+      svg.classList.remove('panning');
+      if (movedDist >= 6) {
+        justDragged = true;
+        setTimeout(() => (justDragged = false), 80);
+      }
+    });
+
+    // Mouse wheel zoom
+    svg.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const pt = clientToSvg(e.clientX, e.clientY);
+      const factor = e.deltaY > 0 ? 1.18 : 0.84;
+      zoomMapBy(factor, pt.x, pt.y);
+    }, { passive: false });
+
+    // Touch pan & pinch zoom
+    svg.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        dragging = false;
+        const t0 = e.touches[0], t1 = e.touches[1];
+        pinchStartDist = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+        pinchStartW = mapView.w;
+      } else if (e.touches.length === 1 && mapView.w < 595) {
+        dragging = true;
+        movedDist = 0;
+        startClientX = e.touches[0].clientX;
+        startClientY = e.touches[0].clientY;
+        startViewX = mapView.x;
+        startViewY = mapView.y;
+      }
+    }, { passive: true });
+
+    svg.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinchStartDist > 0) {
+        e.preventDefault();
+        const t0 = e.touches[0], t1 = e.touches[1];
+        const dist = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+        const mid = clientToSvg((t0.clientX + t1.clientX) / 2, (t0.clientY + t1.clientY) / 2);
+        const targetW = Math.max(180, Math.min(600, pinchStartW * (pinchStartDist / dist)));
+        zoomMapBy(targetW / mapView.w, mid.x, mid.y);
+      } else if (dragging && e.touches.length === 1) {
+        const dx = e.touches[0].clientX - startClientX;
+        const dy = e.touches[0].clientY - startClientY;
+        movedDist = Math.hypot(dx, dy);
+        if (movedDist >= 6) {
+          e.preventDefault();
+          const rect = svg.getBoundingClientRect();
+          applyMapView({
+            x: startViewX - dx * (mapView.w / rect.width),
+            y: startViewY - dy * (mapView.h / rect.height),
+            w: mapView.w,
+            h: mapView.h,
+          });
+        }
+      }
+    }, { passive: false });
+
+    svg.addEventListener('touchend', () => {
+      if (dragging && movedDist >= 6) {
+        justDragged = true;
+        setTimeout(() => (justDragged = false), 100);
+      }
+      dragging = false;
+      pinchStartDist = 0;
+    });
   }
 
   function svgToPct(cx, cy, layerId) {
-    const [vx, vy, vw, vh] = getActiveViewBox(layerId);
+    const v = layerId === 'fx-layer' ? mapView : VIEW_FULL;
     return {
-      left: `${((cx - vx) / vw) * 100}%`,
-      top: `${((cy - vy) / vh) * 100}%`,
+      left: `${((cx - v.x) / v.w) * 100}%`,
+      top: `${((cy - v.y) / v.h) * 100}%`,
     };
+  }
+
+  // ---------------- Local Stats (Home Bottom Card) ----------------
+  function loadStats() {
+    try {
+      return JSON.parse(localStorage.getItem('daegu_clash_stats') || '{"wins":0,"bestTiles":0,"bestCombo":0}');
+    } catch (_) {
+      return { wins: 0, bestTiles: 0, bestCombo: 0 };
+    }
+  }
+
+  function saveStats(patch) {
+    const cur = loadStats();
+    const next = {
+      wins: patch.addWin ? cur.wins + 1 : cur.wins,
+      bestTiles: Math.max(cur.bestTiles, patch.tiles || 0),
+      bestCombo: Math.max(cur.bestCombo, patch.combo || 0),
+    };
+    try { localStorage.setItem('daegu_clash_stats', JSON.stringify(next)); } catch (_) {}
+    renderHomeStats(next);
+  }
+
+  function renderHomeStats(stats = loadStats()) {
+    if ($('stat-wins')) $('stat-wins').textContent = String(stats.wins);
+    if ($('stat-best-tiles')) $('stat-best-tiles').textContent = String(stats.bestTiles);
+    if ($('stat-best-combo')) $('stat-best-combo').textContent = String(stats.bestCombo);
   }
 
   const $ = (id) => document.getElementById(id);
@@ -127,6 +292,7 @@
 
   function updateCombo(val) {
     comboCount = val;
+    if (comboCount > 0) saveStats({ combo: comboCount });
     const pill = $('combo-pill');
     if (!pill) return;
     if (comboCount >= 2) {
@@ -336,12 +502,31 @@
   $('btn-close-help').addEventListener('click', () => $('help-overlay').classList.add('hidden'));
   $('btn-brand-home').addEventListener('click', () => quitToHome());
 
-  $('btn-map-zoom').addEventListener('click', () => {
-    downtownZoom = !downtownZoom;
-    const vb = downtownZoom ? VIEW_DOWNTOWN : VIEW_FULL;
-    $('daegu-svg').setAttribute('viewBox', vb.join(' '));
-    $('btn-map-zoom').textContent = downtownZoom ? '🗺️ 전체 보기' : '🔍 도심 확대';
+  $('btn-zoom-in').addEventListener('click', () => {
+    zoomMapBy(0.75);
     window.SoundFX.pop();
+  });
+
+  $('btn-zoom-out').addEventListener('click', () => {
+    zoomMapBy(1.33);
+    window.SoundFX.pop();
+  });
+
+  $('btn-map-zoom').addEventListener('click', () => {
+    if (mapView.w < 460) applyMapView(VIEW_FULL);
+    else applyMapView(VIEW_DOWNTOWN);
+    window.SoundFX.pop();
+  });
+
+  $('btn-try-mission').addEventListener('click', () => {
+    const challenge = window.QuizEngine.generateChallenge();
+    window.MissionModal.open({
+      challenge,
+      badgeText: '🎯 미션 맛보기 체험',
+      onComplete: () => {
+        setTimeout(() => window.MissionModal.close(), 1100);
+      },
+    });
   });
 
   // ---------------- Local Game Engine (Daegu Map) ----------------
@@ -997,6 +1182,7 @@
 
       if (canClick) {
         g.addEventListener('click', () => {
+          if (justDragged) return;
           $('map-region-tip').textContent = `[${meta.gu}] ${meta.name} · ${meta.desc}`;
           if (mode === 'online') sendWS({ type: 'select_tile', regionId: meta.id });
           else handleLocalRegionClick(meta.id);
@@ -1048,6 +1234,14 @@
     const top = sorted[0];
     const isTie = sorted.length > 1 && sorted[0].tiles === sorted[1].tiles;
 
+    // Save local player stats
+    const myIdx = mode === 'online' ? myOnlineIndex : 0;
+    const myPlayer = state.players[myIdx];
+    if (myPlayer && !myPlayer.isBot) {
+      const iWon = !isTie && top.index === myIdx;
+      saveStats({ addWin: iWon, tiles: myPlayer.tiles });
+    }
+
     $('gameover-title').textContent = isTie ? '대구 공동 1위!' : `${top.emoji} ${top.name} 대구 정복!`;
     $('gameover-sub').textContent = `총 ${state.totalTurns}턴 동안 대구 24개 구역을 두고 치열한 대결이 펼쳐졌습니다.`;
 
@@ -1085,6 +1279,8 @@
   $('btn-quit-game').addEventListener('click', quitToHome);
   $('btn-gameover-home').addEventListener('click', quitToHome);
 
-  // Boot home Daegu maps
+  // Boot home Daegu maps, pan/zoom & stats
   initHomeDaeguMaps();
+  initMapPanZoom();
+  renderHomeStats();
 })();

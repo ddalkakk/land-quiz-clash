@@ -58,9 +58,9 @@ html, body {
 .hidden { display: none !important; }
 
 .app-shell {
-  max-width: 1060px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 12px 16px 26px;
+  padding: 12px 18px 28px;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -153,10 +153,114 @@ html, body {
 /* ==================== HOME STAGE ==================== */
 .home-stage {
   display: grid;
-  grid-template-columns: 1fr 440px;
-  gap: 28px;
+  grid-template-columns: 1fr 460px;
+  gap: 32px;
   align-items: center;
-  padding: 18px 0 12px;
+  padding: 24px 0 22px;
+}
+
+.home-bottom-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.home-info-card {
+  background: var(--surface);
+  border: 2.5px solid var(--border);
+  border-radius: 18px;
+  padding: 15px 16px;
+  box-shadow: 0 4px 0 var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hic-head {
+  font-family: var(--font-display);
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hic-desc {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.hic-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hic-chips span {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border-light);
+  background: var(--surface-2);
+}
+
+.hic-chips .chip-gold { background: rgba(255, 176, 32, 0.22); }
+.hic-chips .chip-bomb { background: rgba(255, 84, 73, 0.14); }
+.hic-chips .chip-mys  { background: rgba(139, 92, 246, 0.16); }
+
+.hic-try-btn {
+  border: 2px solid var(--border);
+  background: #ffb020;
+  color: #1e2433;
+  border-radius: 11px;
+  padding: 9px 12px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--border);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.hic-try-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--border);
+}
+
+.hic-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  text-align: center;
+}
+
+.hic-stats > div {
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-light);
+  border-radius: 12px;
+  padding: 10px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hic-stats strong {
+  font-family: var(--font-num);
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--accent-2);
+  line-height: 1.1;
+}
+
+.hic-stats span {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
 }
 
 .title-showcase {
@@ -564,8 +668,8 @@ input[type="text"]:focus {
 /* ==================== GAME SCREEN ==================== */
 .game-layout {
   display: grid;
-  grid-template-columns: minmax(0, 540px) 310px;
-  gap: 20px;
+  grid-template-columns: minmax(0, 680px) 330px;
+  gap: 22px;
   justify-content: center;
   align-items: start;
 }
@@ -838,6 +942,13 @@ input[type="text"]:focus {
   min-width: 0;
 }
 
+.map-zoom-controls {
+  display: flex;
+  gap: 5px;
+  pointer-events: auto;
+  flex-shrink: 0;
+}
+
 .map-zoom-btn {
   pointer-events: auto;
   flex-shrink: 0;
@@ -852,6 +963,24 @@ input[type="text"]:focus {
   cursor: pointer;
   box-shadow: 0 2.5px 0 var(--border);
   transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.map-zoom-btn.sq {
+  width: 28px;
+  padding: 5px 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.daegu-svg.pannable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.daegu-svg.panning {
+  cursor: grabbing;
 }
 
 .map-zoom-btn:active {
@@ -1588,7 +1717,8 @@ body[data-theme="dark"] .map-region-tip {
 /* ==================== MOBILE OPTIMIZATION ==================== */
 @media (max-width: 860px) {
   .app-shell { padding: 8px 10px 18px; }
-  .home-stage { grid-template-columns: 1fr; gap: 16px; padding-top: 6px; }
+  .home-stage { grid-template-columns: 1fr; gap: 16px; padding-top: 6px; padding-bottom: 14px; }
+  .home-bottom-strip { grid-template-columns: 1fr; gap: 10px; }
   .title-showcase { flex-direction: row; align-items: center; gap: 12px; }
   .daegu-emblem-box { width: 92px; height: 92px; padding: 5px; flex-shrink: 0; }
   .title-copy h1 { font-size: 27px; margin-bottom: 5px; }
