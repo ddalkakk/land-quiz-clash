@@ -22,7 +22,9 @@
   let comboCount = 0;
 
   const VIEW_FULL = { x: 0, y: 0, w: 600, h: 600 };
-  const VIEW_DOWNTOWN = { x: 185, y: 130, w: 280, h: 280 };
+  let activeMapId = 'daegu';
+  function getActiveMap() { return window.MapRegistry.getMap(activeMapId); }
+  function getDowntownView() { return getActiveMap().DOWNTOWN_VIEW || { x: 180, y: 130, w: 280, h: 280 }; }
   let mapView = { ...VIEW_FULL };
   let justDragged = false;
   let modalCloseTimer = null;
@@ -342,17 +344,115 @@
     }
   }
 
-  // ---------------- Home Emblem & Daegu Preview Tab ----------------
-  function initHomeDaeguMaps() {
-    const Daegu = window.DaeguMap;
-    if (!Daegu) return;
+  // ---------------- Home Emblem & 4-Map Preview Tab ----------------
+  function renderPreviewMap(mapId) {
+    const M = window.MapRegistry.getMap(mapId);
+    const previewSvg = $('preview-svg');
+    if (!previewSvg || !M) return;
+    previewSvg.innerHTML = '';
+    const routesLayer = document.createElementNS(SVG_NS, 'g');
+    const shapesLayer = document.createElementNS(SVG_NS, 'g');
+    const labelsLayer = document.createElementNS(SVG_NS, 'g');
+    const demoColors = ['#FF5449', '#2B7FFF', '#14B87A', '#FFB020'];
+    let colorStep = 0;
 
-    // 1. Mini Daegu Emblem on Home Title (Real GeoJSON paths)
+    (M.SEA_ROUTES || []).forEach(([idA, idB]) => {
+      const a = M.REGION_MAP[idA], b = M.REGION_MAP[idB];
+      if (!a || !b) return;
+      const ln = document.createElementNS(SVG_NS, 'line');
+      ln.setAttribute('x1', String(a.cx)); ln.setAttribute('y1', String(a.cy));
+      ln.setAttribute('x2', String(b.cx)); ln.setAttribute('y2', String(b.cy));
+      ln.setAttribute('class', 'sea-route-line');
+      routesLayer.appendChild(ln);
+    });
+
+    M.REGIONS.forEach((r) => {
+      const g = document.createElementNS(SVG_NS, 'g');
+      g.setAttribute('class', `region-group valid${r.defaultSpecial ? ' special-' + r.defaultSpecial : ''}`);
+      g.style.cursor = 'pointer';
+
+      const pathEl = document.createElementNS(SVG_NS, 'path');
+      pathEl.setAttribute('d', r.d);
+      pathEl.setAttribute('class', 'region-poly');
+      g.appendChild(pathEl);
+
+      const label = document.createElementNS(SVG_NS, 'text');
+      label.setAttribute('x', String(r.cx));
+      label.setAttribute('y', String(r.defaultSpecial ? r.cy + 7 : r.cy));
+      const isDarkBg = r.defaultSpecial === 'bomb' || r.defaultSpecial === 'mystery';
+      label.setAttribute('class', `region-label${isDarkBg ? ' label-light' : ''}`);
+      label.textContent = r.name.split('·')[0];
+      labelsLayer.appendChild(label);
+
+      if (r.defaultSpecial) {
+        const ic = document.createElementNS(SVG_NS, 'text');
+        ic.setAttribute('x', String(r.cx));
+        ic.setAttribute('y', String(r.cy - 7));
+        ic.setAttribute('class', 'region-icon');
+        ic.textContent = r.defaultSpecial === 'gold' ? '★' : r.defaultSpecial === 'bomb' ? '💣' : '❓';
+        labelsLayer.appendChild(ic);
+      }
+
+      g.addEventListener('click', () => {
+        const col = demoColors[colorStep % demoColors.length];
+        colorStep++;
+        pathEl.style.fill = col;
+        label.classList.add('label-light');
+        g.classList.add('owned');
+        g.classList.remove('region-pop');
+        void g.getBoundingClientRect();
+        g.classList.add('region-pop');
+        window.SoundFX.capture();
+        haptic(18);
+        spawnShockwave(r.cx, r.cy, col, 'preview-fx-layer');
+        spawnRegionBurst(r.cx, r.cy, col, 10, 'preview-fx-layer');
+        spawnCallout(r.cx, r.cy, `${r.name}!`, 'preview-fx-layer');
+        const spLabel =
+          r.defaultSpecial === 'gold'
+            ? ' · ★ 황금 (+1 확장)'
+            : r.defaultSpecial === 'bomb'
+            ? ' · 💣 인접 동시폭격'
+            : r.defaultSpecial === 'mystery'
+            ? ' · ❓ 랜덤 효과'
+            : '';
+        $('preview-info-bar').textContent = `[${M.shortName}] ${r.name} — ${r.desc}${spLabel}`;
+      });
+
+      shapesLayer.appendChild(g);
+    });
+    previewSvg.appendChild(routesLayer);
+    previewSvg.appendChild(shapesLayer);
+    previewSvg.appendChild(labelsLayer);
+    $('preview-info-bar').textContent = `${M.label} (${M.TOTAL}개 구역) · 구역을 눌러 손맛과 랜드마크를 체험해 보세요!`;
+  }
+
+  function renderLandmarkListForMap(mapId) {
+    const M = window.MapRegistry.getMap(mapId);
+    const lmList = $('landmark-list');
+    if (!lmList || !M) return;
+    lmList.innerHTML = '';
+    M.REGIONS.filter((r) => r.defaultSpecial).forEach((r) => {
+      const icon = r.defaultSpecial === 'gold' ? '★' : r.defaultSpecial === 'bomb' ? '💣' : '❓';
+      const effect =
+        r.defaultSpecial === 'gold'
+          ? '인접 +1곳'
+          : r.defaultSpecial === 'bomb'
+          ? '인접 폭격'
+          : '추가턴/+2';
+      const item = document.createElement('div');
+      item.className = 'lm-item';
+      item.innerHTML = `<div><strong>${icon} ${r.name}</strong><small>${r.desc}</small></div><span>${effect}</span>`;
+      lmList.appendChild(item);
+    });
+  }
+
+  function initHomeDaeguMaps() {
+    const M = window.MapRegistry.getMap('korea');
     const emblemSvg = $('emblem-svg');
-    if (emblemSvg) {
+    if (emblemSvg && M) {
       emblemSvg.innerHTML = '';
       const palette = ['#FF5449', '#2B7FFF', '#14B87A', '#FFB020', '#efe9dc'];
-      Daegu.REGIONS.forEach((r, idx) => {
+      M.REGIONS.forEach((r, idx) => {
         const pathEl = document.createElementNS(SVG_NS, 'path');
         pathEl.setAttribute('d', r.d);
         pathEl.setAttribute('class', 'emblem-poly');
@@ -360,92 +460,8 @@
         emblemSvg.appendChild(pathEl);
       });
     }
-
-    // 2. Interactive Daegu Preview Map in "대구 지도" Tab (2-layer: shapes + top labels)
-    const previewSvg = $('preview-svg');
-    if (previewSvg) {
-      previewSvg.innerHTML = '';
-      const shapesLayer = document.createElementNS(SVG_NS, 'g');
-      const labelsLayer = document.createElementNS(SVG_NS, 'g');
-      const demoColors = ['#FF5449', '#2B7FFF', '#14B87A', '#FFB020'];
-      let colorStep = 0;
-
-      Daegu.REGIONS.forEach((r) => {
-        const g = document.createElementNS(SVG_NS, 'g');
-        g.setAttribute('class', `region-group valid${r.defaultSpecial ? ' special-' + r.defaultSpecial : ''}`);
-        g.style.cursor = 'pointer';
-
-        const pathEl = document.createElementNS(SVG_NS, 'path');
-        pathEl.setAttribute('d', r.d);
-        pathEl.setAttribute('class', 'region-poly');
-        g.appendChild(pathEl);
-
-        const label = document.createElementNS(SVG_NS, 'text');
-        label.setAttribute('x', String(r.cx));
-        label.setAttribute('y', String(r.defaultSpecial ? r.cy + 7 : r.cy));
-        const isDarkBg = r.defaultSpecial === 'bomb' || r.defaultSpecial === 'mystery';
-        label.setAttribute('class', `region-label${isDarkBg ? ' label-light' : ''}`);
-        label.textContent = r.name.split('·')[0];
-        labelsLayer.appendChild(label);
-
-        if (r.defaultSpecial) {
-          const ic = document.createElementNS(SVG_NS, 'text');
-          ic.setAttribute('x', String(r.cx));
-          ic.setAttribute('y', String(r.cy - 7));
-          ic.setAttribute('class', 'region-icon');
-          ic.textContent = r.defaultSpecial === 'gold' ? '★' : r.defaultSpecial === 'bomb' ? '💣' : '❓';
-          labelsLayer.appendChild(ic);
-        }
-
-        g.addEventListener('click', () => {
-          const col = demoColors[colorStep % demoColors.length];
-          colorStep++;
-          pathEl.style.fill = col;
-          label.classList.add('label-light');
-          g.classList.add('owned');
-          g.classList.remove('region-pop');
-          void g.getBoundingClientRect();
-          g.classList.add('region-pop');
-          window.SoundFX.capture();
-          haptic(18);
-          spawnShockwave(r.cx, r.cy, col, 'preview-fx-layer');
-          spawnRegionBurst(r.cx, r.cy, col, 10, 'preview-fx-layer');
-          spawnCallout(r.cx, r.cy, `${r.name}!`, 'preview-fx-layer');
-          const spLabel =
-            r.defaultSpecial === 'gold'
-              ? ' · ★ 황금 (+1 확장)'
-              : r.defaultSpecial === 'bomb'
-              ? ' · 💣 인접 동시폭격'
-              : r.defaultSpecial === 'mystery'
-              ? ' · ❓ 랜덤 효과'
-              : '';
-          $('preview-info-bar').textContent = `[${r.gu}] ${r.name} — ${r.desc}${spLabel}`;
-        });
-
-        shapesLayer.appendChild(g);
-      });
-      previewSvg.appendChild(shapesLayer);
-      previewSvg.appendChild(labelsLayer);
-    }
-
-    // 3. Populate Landmark Reference List in In-Game Side Tab
-    const lmList = $('landmark-list');
-    if (lmList) {
-      lmList.innerHTML = '';
-      Daegu.REGIONS.filter((r) => r.defaultSpecial).forEach((r) => {
-        const icon = r.defaultSpecial === 'gold' ? '★' : r.defaultSpecial === 'bomb' ? '💣' : '❓';
-        const effect =
-          r.defaultSpecial === 'gold'
-            ? '인접 +1곳 추가 점령'
-            : r.defaultSpecial === 'bomb'
-            ? '인접 구역 동시 폭격'
-            : '추가 턴 또는 +2곳';
-        const item = document.createElement('div');
-        item.className = 'lm-item';
-        item.innerHTML = `<div><strong>${icon} ${r.name} (${r.gu})</strong><small>${r.desc}</small></div><span>${effect}</span>`;
-        lmList.appendChild(item);
-      });
-    }
+    renderPreviewMap('daegu');
+    renderLandmarkListForMap('daegu');
   }
 
   // ---------------- Segmented Controls & Tabs ----------------
@@ -486,6 +502,10 @@
     });
   });
 
+  initSegGroup('solo-map');
+  initSegGroup('pass-map');
+  initSegGroup('online-map');
+  initSegGroup('preview-map-sel', (val) => renderPreviewMap(val));
   initSegGroup('solo-players');
   initSegGroup('solo-diff');
   initSegGroup('solo-turns');
@@ -534,7 +554,7 @@
 
   $('btn-map-zoom').addEventListener('click', () => {
     if (mapView.w < 460) applyMapView(VIEW_FULL);
-    else applyMapView(VIEW_DOWNTOWN);
+    else applyMapView(getDowntownView());
     window.SoundFX.pop();
   });
 
@@ -555,7 +575,8 @@
     const p = state.players[state.turnIndex];
     if (!p || p.isBot || !p.skills || (p.skills[skill] || 0) <= 0) return;
 
-    const owned = window.DaeguMap.REGIONS.filter((r) => state.regions[r.id].owner === p.index);
+    const M = getActiveMap();
+    const owned = M.REGIONS.filter((r) => state.regions[r.id].owner === p.index);
     if (!owned.length) return;
 
     if (skill === 'shield') {
@@ -602,12 +623,13 @@
 
   // ---------------- Local Game Engine (Daegu Map) ----------------
   function recountLocalTiles(state) {
-    const counts = window.DaeguMap.countTerritories(state.regions, state.players.length);
-    const assets = window.DaeguMap.calcAssets(state.regions, state.prices, state.players.length);
+    const M = getActiveMap();
+    const counts = M.countTerritories(state.regions, state.players.length);
+    const assets = M.calcAssets(state.regions, state.prices, state.players.length);
     state.players.forEach((p, idx) => {
       p.tiles = counts[idx] || 0;
       p.assets = assets[idx] || 0;
-      p.synergies = window.DaeguMap.getActiveSynergies(state.regions, idx);
+      p.synergies = M.getActiveSynergies(state.regions, idx);
     });
   }
 
@@ -640,6 +662,9 @@
     if (localMarketTimer) { clearInterval(localMarketTimer); localMarketTimer = null; }
     lastConfig = config;
     mode = config.mode;
+    activeMapId = config.mapId || 'daegu';
+    const M = getActiveMap();
+    renderLandmarkListForMap(activeMapId);
     prevRegionOwners = null;
     updateCombo(0);
     applyMapView(VIEW_FULL);
@@ -659,28 +684,29 @@
 
     localState = {
       mode: config.mode,
+      mapId: activeMapId,
       difficulty: config.difficulty || 'normal',
-      regions: window.DaeguMap.createInitialState(players.length),
-      prices: window.DaeguMap.createInitialPrices(),
+      regions: M.createInitialState(players.length),
+      prices: M.createInitialPrices(),
       players,
       turnIndex: 0,
       totalTurns: 0,
       maxTotalTurns: players.length * config.turnsPerPlayer,
       busy: false,
       finished: false,
-      log: [{ text: '🗺️ 대구 부동산 영토전 시작! 땅값이 5초마다 실시간 변동됩니다.' }],
+      log: [{ text: `🗺️ ${M.label} 부동산 영토전 시작! 땅값이 5초마다 실시간 변동됩니다.` }],
     };
 
     recountLocalTiles(localState);
     $('side-room-tag').classList.add('hidden');
     $('gameover-overlay').classList.add('hidden');
     showScreen('game');
-    showToast(`${players[0].name}님의 턴! 비싼 대구 땅을 노려 확장하세요.`);
+    showToast(`${players[0].name}님의 턴! 비싼 ${M.shortName} 땅을 노려 확장하세요.`);
     renderGame(localState);
 
     localMarketTimer = setInterval(() => {
       if (!localState || localState.finished) return;
-      const headline = window.DaeguMap.tickMarketPrices(localState.prices);
+      const headline = getActiveMap().tickMarketPrices(localState.prices);
       recountLocalTiles(localState);
       if (headline) pushLocalLog(localState, headline);
       renderGame(localState, true);
@@ -690,17 +716,19 @@
   }
 
   $('btn-start-solo').addEventListener('click', () => {
+    const mapId = getSegVal('solo-map') || 'daegu';
     const count = Number(getSegVal('solo-players') || 2);
     const diff = getSegVal('solo-diff') || 'normal';
     const turns = Number(getSegVal('solo-turns') || 12);
     const myName = ($('solo-name').value || '나').trim().slice(0, 10) || '나';
     const players = [{ name: myName, isBot: false }];
-    const botNames = ['AI 수성', 'AI 팔공', 'AI 달성'];
+    const botNames = ['AI 알파', 'AI 베타', 'AI 감마'];
     for (let i = 1; i < count; i++) players.push({ name: botNames[i - 1], isBot: true });
-    startLocalGame({ mode: 'solo', players, difficulty: diff, turnsPerPlayer: turns });
+    startLocalGame({ mode: 'solo', mapId, players, difficulty: diff, turnsPerPlayer: turns });
   });
 
   $('btn-start-pass').addEventListener('click', () => {
+    const mapId = getSegVal('pass-map') || 'daegu';
     const count = Number(getSegVal('pass-players') || 2);
     const turns = Number(getSegVal('pass-turns') || 12);
     const inputs = Array.from($('pass-nicks').querySelectorAll('input'));
@@ -709,7 +737,7 @@
       const name = (inputs[i]?.value || `플레이어 ${i + 1}`).trim().slice(0, 10) || `플레이어 ${i + 1}`;
       players.push({ name, isBot: false });
     }
-    startLocalGame({ mode: 'pass', players, turnsPerPlayer: turns });
+    startLocalGame({ mode: 'pass', mapId, players, turnsPerPlayer: turns });
   });
 
   function getAiParams(diff) {
@@ -718,9 +746,11 @@
     return { acc: 0.70, minMs: 2800, maxMs: 5200 };
   }
 
+  // Replace any remaining window.DaeguMap references inside local gameplay helpers
   function applyLocalCapture(state, winnerIdx, regionId, special) {
+    const M = getActiveMap();
     const actor = state.players[winnerIdx];
-    const meta = window.DaeguMap.REGION_MAP[regionId];
+    const meta = M.REGION_MAP[regionId];
     let extraTurn = false;
     let note = '';
 
@@ -745,22 +775,22 @@
       note = ` 💣 인접 동시 폭격 (+${blasted}곳)!`;
     } else if (special === 'gold') {
       haptic([15, 25, 30]);
-      const bonus = window.DaeguMap.claimRandomAdjacent(state.regions, winnerIdx, 1);
-      note = bonus.length ? ` ★ 황금 (+${window.DaeguMap.REGION_MAP[bonus[0]].name} 추가)!` : ' ★ 황금 점령!';
+      const bonus = M.claimRandomAdjacent(state.regions, winnerIdx, 1);
+      note = bonus.length ? ` ★ 황금 (+${M.REGION_MAP[bonus[0]].name} 추가)!` : ' ★ 황금 점령!';
     } else if (special === 'mystery') {
       haptic([15, 25, 30]);
       if (Math.random() < 0.5) {
         extraTurn = true;
         note = ' ❓ 미스터리: 한 번 더 턴!';
       } else {
-        const bonus = window.DaeguMap.claimRandomAdjacent(state.regions, winnerIdx, 2);
+        const bonus = M.claimRandomAdjacent(state.regions, winnerIdx, 2);
         note = ` ❓ 미스터리: +${bonus.length}구역 확장!`;
       }
     } else {
       haptic(18);
     }
 
-    const enc = window.DaeguMap.applyEncirclement(state.regions, winnerIdx);
+    const enc = M.applyEncirclement(state.regions, winnerIdx);
     if (enc.length) note += ` · 포위 +${enc.length}곳!`;
 
     recountLocalTiles(state);
@@ -775,7 +805,8 @@
       state.turnIndex = (state.turnIndex + 1) % state.players.length;
     }
     // Expire shields owned by the player whose turn just began
-    for (const r of window.DaeguMap.REGIONS) {
+    const M = getActiveMap();
+    for (const r of M.REGIONS) {
       if (state.regions[r.id].owner === state.turnIndex && state.regions[r.id].shield) {
         state.regions[r.id].shield = false;
       }
@@ -784,7 +815,7 @@
     renderGame(state);
 
     const occupied = state.players.reduce((s, p) => s + p.tiles, 0);
-    if (state.totalTurns >= state.maxTotalTurns || occupied >= window.DaeguMap.TOTAL) {
+    if (state.totalTurns >= state.maxTotalTurns || occupied >= M.TOTAL) {
       state.finished = true;
       if (localMarketTimer) { clearInterval(localMarketTimer); localMarketTimer = null; }
       showGameOver(state);
@@ -813,15 +844,16 @@
         setTimeout(() => {
           window.MissionModal.close();
           if (success && timeMs <= aiTime + 600) {
-            const gained = window.DaeguMap.claimRandomAdjacent(state.regions, 0, 2);
-            const enc = window.DaeguMap.applyEncirclement(state.regions, 0);
+            const M = getActiveMap();
+            const gained = M.claimRandomAdjacent(state.regions, 0, 2);
+            const enc = M.applyEncirclement(state.regions, 0);
             recountLocalTiles(state);
             updateCombo(comboCount + 1);
             pushLocalLog(state, `⚡ 돌발 미션 우승! ${state.players[0].name}님 +${gained.length + enc.length}곳!`);
           } else {
             updateCombo(0);
             const randBot = 1 + Math.floor(Math.random() * (state.players.length - 1));
-            const gained = window.DaeguMap.claimRandomAdjacent(state.regions, randBot, 1);
+            const gained = getActiveMap().claimRandomAdjacent(state.regions, randBot, 1);
             recountLocalTiles(state);
             pushLocalLog(state, `⚡ 돌발 미션: ${state.players[randBot].name}가 +${gained.length}곳 획득!`);
           }
@@ -835,13 +867,14 @@
 
   function handleLocalRegionClick(regionId) {
     const state = localState;
+    const M = getActiveMap();
     if (!state || state.busy || state.finished) return;
     const actor = state.players[state.turnIndex];
     if (actor.isBot) return;
-    if (!window.DaeguMap.isValidMove(state.regions, actor.index, regionId)) return;
+    if (!M.isValidMove(state.regions, actor.index, regionId)) return;
 
     const cell = state.regions[regionId];
-    const meta = window.DaeguMap.REGION_MAP[regionId];
+    const meta = M.REGION_MAP[regionId];
 
     // Normal empty district -> instant capture
     if (cell.owner === -1 && !cell.special) {
@@ -849,7 +882,7 @@
       haptic(16);
       cell.owner = actor.index;
       awardLocalStreak(state, actor.index);
-      const enc = window.DaeguMap.applyEncirclement(state.regions, actor.index);
+      const enc = M.applyEncirclement(state.regions, actor.index);
       recountLocalTiles(state);
       pushLocalLog(state, `${actor.emoji} ${actor.name}님이 [${meta.name}] 점령${enc.length ? ` + 포위 ${enc.length}곳!` : ''}`);
       finishLocalTurn(state, false);
@@ -917,7 +950,8 @@
     state.busy = true;
     botTimer = setTimeout(() => {
       if (!localState || localState.finished) return;
-      const valid = window.DaeguMap.getValidMoves(state.regions, actor.index);
+      const M = getActiveMap();
+      const valid = M.getValidMoves(state.regions, actor.index);
       if (!valid.length) return finishLocalTurn(state, false);
 
       valid.sort((a, b) => {
@@ -928,7 +962,7 @@
       });
       const regionId = valid[0];
       const cell = state.regions[regionId];
-      const meta = window.DaeguMap.REGION_MAP[regionId];
+      const meta = M.REGION_MAP[regionId];
 
       // Bot attacks human -> Defense Mission!
       if (cell.owner === 0 && !state.players[0].isBot) {
@@ -961,7 +995,7 @@
 
       if (cell.owner === -1 && !cell.special) {
         cell.owner = actor.index;
-        const enc = window.DaeguMap.applyEncirclement(state.regions, actor.index);
+        const enc = M.applyEncirclement(state.regions, actor.index);
         recountLocalTiles(state);
         pushLocalLog(state, `${actor.emoji} ${actor.name} [${meta.name}] 점령${enc.length ? ` + 포위 ${enc.length}곳!` : ''}`);
         finishLocalTurn(state, false);
@@ -1026,7 +1060,8 @@
   $('btn-create-room').addEventListener('click', () => {
     const name = ($('online-name').value || '학생1').trim().slice(0, 10) || '학생1';
     const maxPlayers = Number(getSegVal('online-max') || 2);
-    ensureWS(() => sendWS({ type: 'create_room', name, maxPlayers, turnsPerPlayer: 10 }));
+    const mapId = getSegVal('online-map') || 'daegu';
+    ensureWS(() => sendWS({ type: 'create_room', name, maxPlayers, mapId, turnsPerPlayer: 10 }));
   });
 
   $('btn-join-room').addEventListener('click', () => {
@@ -1077,10 +1112,12 @@
       clearOnlineClickLock();
       if (modalCloseTimer) { clearTimeout(modalCloseTimer); modalCloseTimer = null; }
       onlineState = msg.state;
+      activeMapId = onlineState.mapId || 'daegu';
+      renderLandmarkListForMap(activeMapId);
       prevRegionOwners = null;
       updateCombo(0);
       applyMapView(VIEW_FULL);
-      $('side-room-tag').textContent = `방 ${onlineState.code}`;
+      $('side-room-tag').textContent = `${getActiveMap().shortName} · ${onlineState.code}`;
       $('side-room-tag').classList.remove('hidden');
       $('gameover-overlay').classList.add('hidden');
       showScreen('game');
@@ -1192,9 +1229,13 @@
     $('lobby-wait-msg').classList.toggle('hidden', amHost);
   }
 
-  // ---------------- Unified Daegu SVG Map Renderer ----------------
+  // ---------------- Unified Multi-Map SVG Renderer ----------------
   function renderGame(state, isMarketTick = false) {
-    const Daegu = window.DaeguMap;
+    if (state.mapId && state.mapId !== activeMapId) {
+      activeMapId = state.mapId;
+      renderLandmarkListForMap(activeMapId);
+    }
+    const Daegu = getActiveMap();
     const activePlayer = state.players[state.turnIndex];
     const isMyTurn = mode === 'online' ? state.turnIndex === myOnlineIndex : !activePlayer.isBot;
 
@@ -1357,10 +1398,21 @@
       return;
     }
 
-    // Render 28 Daegu SVG Regions (Layer 1: shapes, Layer 2: always-on-top labels!)
+    // Render SVG Regions (Layer 0: sea routes, Layer 1: shapes, Layer 2: always-on-top labels!)
     svg.innerHTML = '';
+    const routesLayer = document.createElementNS(SVG_NS, 'g');
     const shapesLayer = document.createElementNS(SVG_NS, 'g');
     const labelsLayer = document.createElementNS(SVG_NS, 'g');
+    (Daegu.SEA_ROUTES || []).forEach(([idA, idB]) => {
+      const a = Daegu.REGION_MAP[idA], b = Daegu.REGION_MAP[idB];
+      if (!a || !b) return;
+      const ln = document.createElementNS(SVG_NS, 'line');
+      ln.setAttribute('x1', String(a.cx)); ln.setAttribute('y1', String(a.cy));
+      ln.setAttribute('x2', String(b.cx)); ln.setAttribute('y2', String(b.cy));
+      ln.setAttribute('class', 'sea-route-line');
+      routesLayer.appendChild(ln);
+    });
+    svg.appendChild(routesLayer);
     const nextOwners = {};
     const newlyChanged = [];
 
@@ -1509,7 +1561,8 @@
       saveStats({ addWin: iWon, tiles: myPlayer.tiles });
     }
 
-    $('gameover-title').textContent = isTie ? '대구 공동 1위!' : `${top.emoji} ${top.name} 대구 부동산 왕!`;
+    const mapLabel = getActiveMap().shortName;
+    $('gameover-title').textContent = isTie ? `${mapLabel} 공동 1위!` : `${top.emoji} ${top.name} ${mapLabel} 부동산 왕!`;
     $('gameover-sub').textContent = `총 ${state.totalTurns}턴 종료 · 최종 보유 자산 기준 순위입니다.`;
 
     const ranks = $('final-ranks');

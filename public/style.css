@@ -1110,6 +1110,14 @@ body[data-theme="dark"] .map-region-tip {
   transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s ease;
 }
 
+.sea-route-line {
+  stroke: #2b7fff;
+  stroke-width: 2.6;
+  stroke-dasharray: 6 5;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
 .region-poly {
   fill: var(--tile-empty);
   stroke: var(--border);
@@ -1118,22 +1126,62 @@ body[data-theme="dark"] .map-region-tip {
   transition: fill 0.22s ease, stroke 0.18s ease, stroke-width 0.18s ease;
 }
 
-.region-group.special-gold .region-poly { fill: #ffd66b; }
-.region-group.special-bomb .region-poly { fill: #333d5c; }
-.region-group.special-mystery .region-poly { fill: #a78bfa; }
+.region-group.special-gold .sea-route-line {
+  stroke: #2b7fff;
+  stroke-width: 2.6;
+  stroke-dasharray: 6 5;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.region-poly { fill: #ffd66b; }
+.region-group.special-bomb .sea-route-line {
+  stroke: #2b7fff;
+  stroke-width: 2.6;
+  stroke-dasharray: 6 5;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.region-poly { fill: #333d5c; }
+.region-group.special-mystery .sea-route-line {
+  stroke: #2b7fff;
+  stroke-width: 2.6;
+  stroke-dasharray: 6 5;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.region-poly { fill: #a78bfa; }
 
 .region-group.valid {
   cursor: pointer;
 }
 
-.region-group.valid .region-poly {
+.region-group.valid .sea-route-line {
+  stroke: #2b7fff;
+  stroke-width: 2.6;
+  stroke-dasharray: 6 5;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.region-poly {
   stroke: var(--active-color, #ff5449);
   stroke-width: 3.2;
   stroke-dasharray: 7 4;
   animation: dashMarch 0.9s linear infinite;
 }
 
-.region-group.valid.enemy-valid .region-poly {
+.region-group.valid.enemy-valid .sea-route-line {
+  stroke: #2b7fff;
+  stroke-width: 2.6;
+  stroke-dasharray: 6 5;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.region-poly {
   stroke: #ffffff;
   stroke-width: 3.6;
 }

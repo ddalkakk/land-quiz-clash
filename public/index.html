@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>대구 땅따먹기 퀴즈배틀 · DAEGU CLASH</title>
+  <title>KOREA LAND CLASH · 한국 땅따먹기 퀴즈배틀</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Outfit:wght@700;900&display=swap" rel="stylesheet" />
@@ -20,8 +20,8 @@
           <span class="b-sq s3"></span><span class="b-sq s4"></span>
         </div>
         <div class="brand-text">
-          <span class="brand-title">DAEGU CLASH</span>
-          <span class="brand-sub">대구 땅따먹기 퀴즈배틀</span>
+          <span class="brand-title">KOREA LAND CLASH</span>
+          <span class="brand-sub">한국 땅따먹기 퀴즈배틀</span>
         </div>
       </button>
       <div class="topbar-actions">
@@ -40,9 +40,9 @@
             <svg viewBox="0 0 600 600" id="emblem-svg" class="emblem-svg"></svg>
           </div>
           <div class="title-copy">
-            <span class="version-tag">실제 대구 행정지도 · 28개 권역 · 13종 퀴즈</span>
-            <h1>대구 지도를<br /><em>퀴즈로 정복하라!</em></h1>
-            <p>성서·칠곡·안심·현풍에서 출발해 동성로와 수성못까지!<br />실제 인접 구역을 넓히고 퀴즈·미션으로 대구를 차지하세요.</p>
+            <span class="version-tag">대구 · 서울 · 부산 · 전국 실제 행정지도</span>
+            <h1>대한민국 지도를<br /><em>퀴즈로 정복하라!</em></h1>
+            <p>대구·서울·부산부터 대한민국 전국 통일전까지!<br />실제 인접 구역을 넓히고 실시간 땅값·퀴즈로 역전하세요.</p>
           </div>
         </section>
 
@@ -62,13 +62,22 @@
               <span class="mp-sub">코드 멀티</span>
             </button>
             <button class="mode-pill accent-tab" data-tab="mapinfo">
-              <span class="mp-title">대구 지도</span>
-              <span class="mp-sub">손맛 체험</span>
+              <span class="mp-title">지도 구경</span>
+              <span class="mp-sub">4대 맵 체험</span>
             </button>
           </div>
 
           <!-- Panel: Solo -->
           <div id="panel-solo" class="deck-panel active">
+            <div class="option-row">
+              <label>맵 선택</label>
+              <div class="seg-group" id="solo-map">
+                <button class="seg active" data-val="daegu">대구</button>
+                <button class="seg" data-val="seoul">서울</button>
+                <button class="seg" data-val="busan">부산</button>
+                <button class="seg" data-val="korea">전국</button>
+              </div>
+            </div>
             <div class="option-row">
               <label>내 닉네임</label>
               <input type="text" id="solo-name" value="나" maxlength="10" placeholder="닉네임 입력" />
@@ -99,11 +108,20 @@
                 <button class="seg" data-val="16">길게 16턴</button>
               </div>
             </div>
-            <button class="cta-btn" id="btn-start-solo">대구 정복 시작!</button>
+            <button class="cta-btn" id="btn-start-solo">영토 정복 시작!</button>
           </div>
 
           <!-- Panel: Pass & Play -->
           <div id="panel-pass" class="deck-panel">
+            <div class="option-row">
+              <label>맵 선택</label>
+              <div class="seg-group" id="pass-map">
+                <button class="seg active" data-val="daegu">대구</button>
+                <button class="seg" data-val="seoul">서울</button>
+                <button class="seg" data-val="busan">부산</button>
+                <button class="seg" data-val="korea">전국</button>
+              </div>
+            </div>
             <div class="option-cols">
               <div class="option-row">
                 <label>인원 수</label>
@@ -141,6 +159,12 @@
             <div class="online-grid">
               <div class="online-card">
                 <div class="oc-head">방 만들기</div>
+                <div class="seg-group" id="online-map">
+                  <button class="seg active" data-val="daegu">대구</button>
+                  <button class="seg" data-val="seoul">서울</button>
+                  <button class="seg" data-val="busan">부산</button>
+                  <button class="seg" data-val="korea">전국</button>
+                </div>
                 <div class="seg-group" id="online-max">
                   <button class="seg active" data-val="2">2인</button>
                   <button class="seg" data-val="3">3인</button>
@@ -157,10 +181,16 @@
             <p id="online-error" class="error-msg hidden"></p>
           </div>
 
-          <!-- Panel: Daegu Map & Tactile Preview Tab -->
+          <!-- Panel: Map & Tactile Preview Tab -->
           <div id="panel-mapinfo" class="deck-panel">
+            <div class="seg-group" id="preview-map-sel">
+              <button class="seg active" data-val="daegu">대구</button>
+              <button class="seg" data-val="seoul">서울</button>
+              <button class="seg" data-val="busan">부산</button>
+              <button class="seg" data-val="korea">전국</button>
+            </div>
             <div class="preview-hint" id="preview-info-bar">
-              대구 지도의 구역을 눌러 손맛 이펙트와 랜드마크를 확인해 보세요!
+              지도의 구역을 눌러 손맛 이펙트와 랜드마크를 확인해 보세요!
             </div>
             <div class="preview-map-wrap" id="preview-map-wrap">
               <svg viewBox="0 0 600 600" id="preview-svg" class="daegu-svg"></svg>
@@ -385,7 +415,7 @@
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="daegu-map.js"></script>
+  <script src="maps.js"></script>
   <script src="quizzes.js"></script>
   <script src="sound.js"></script>
   <script src="missions.js"></script>
