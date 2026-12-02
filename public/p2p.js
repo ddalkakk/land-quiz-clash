@@ -27,6 +27,7 @@ window.P2PTransport = (function () {
     close() {
       if (this.room && this.room.pendingTimer) clearTimeout(this.room.pendingTimer);
       if (this.room && this.room.marketTimer) clearInterval(this.room.marketTimer);
+      if (this.room && this.room.turnTimer) clearTimeout(this.room.turnTimer);
       if (this.hostConn) { try { this.hostConn.close(); } catch (_) {} }
       if (this.peer) { try { this.peer.destroy(); } catch (_) {} }
       this.peer = null;
@@ -185,6 +186,7 @@ window.P2PTransport = (function () {
         turnIndex: r.turnIndex,
         totalTurns: r.totalTurns,
         maxTotalTurns: r.maxTotalTurns,
+        turnDeadline: r.turnDeadline || null,
         regions: r.regions,
         prices: r.prices,
         players: r.players.map((p, idx) => ({
@@ -196,9 +198,78 @@ window.P2PTransport = (function () {
           emoji: PLAYER_THEMES[idx].emoji,
           tiles: counts[idx] || 0,
           assets: assets[idx] || 0,
+          streak: p.streak || 0,
+          skills: p.skills || { shield: 0, pump: 0 },
+          synergies: r.regions ? window.DaeguMap.getActiveSynergies(r.regions, idx).map((s) => ({ id: s.id, name: s.name, icon: s.icon, bonus: s.bonus })) : [],
         })),
         log: r.log.slice(-10),
       };
+    }
+
+    _clearTurnTimer() {
+      if (this.room && this.room.turnTimer) { clearTimeout(this.room.turnTimer); this.room.turnTimer = null; }
+      if (this.room) this.room.turnDeadline = null;
+    }
+
+    _startTurnTimer() {
+      this._clearTurnTimer();
+      const r = this.room;
+      if (!r || r.status !== 'playing' || r.activeChallenge) return;
+      const active = r.players[r.turnIndex];
+      if (!active || active.isBot) return;
+      r.turnDeadline = Date.now() + 15000;
+      r.turnTimer = setTimeout(() => {
+        if (!this.room || this.room.status !== 'playing' || this.room.activeChallenge) return;
+        this._pushLog(`⏱️ ${active.name}님 15초 초과로 턴이 넘어갑니다!`);
+        this._advanceTurn(false);
+      }, 15000);
+    }
+
+    _awardStreak(pIdx) {
+      const p = this.room.players[pIdx];
+      if (!p) return;
+      if (!p.skills) p.skills = { shield: 0, pump: 0 };
+      p.streak = (p.streak || 0) + 1;
+      if (p.streak >= 3) {
+        p.streak = 0;
+        if (p.skills.shield <= p.skills.pump) {
+          p.skills.shield++;
+          this._pushLog(`⚡ ${p.name}님 3연속 콤보! [🛡️ 방어막] 획득!`);
+        } else {
+          p.skills.pump++;
+          this._pushLog(`⚡ ${p.name}님 3연속 콤보! [📈 땅값 펌핑] 획득!`);
+        }
+      }
+    }
+
+    _useSkill(pIdx, skill) {
+      const r = this.room;
+      if (!r || r.status !== 'playing' || r.activeChallenge || r.turnIndex !== pIdx) return;
+      const p = r.players[pIdx];
+      if (!p || !p.skills || (p.skills[skill] || 0) <= 0) return;
+      const owned = window.DaeguMap.REGIONS.filter((reg) => r.regions[reg.id].owner === pIdx);
+      if (!owned.length) return;
+
+      if (skill === 'shield') {
+        const candidates = owned.filter((reg) => !r.regions[reg.id].base && !r.regions[reg.id].shield);
+        if (!candidates.length) return;
+        candidates.sort((a, b) => (r.prices[b.id]?.price || 0) - (r.prices[a.id]?.price || 0));
+        const target = candidates[0];
+        r.regions[target.id].shield = true;
+        p.skills.shield--;
+        this._pushLog(`🛡️ ${p.name}님이 [${target.name}]에 1턴 방어막 발동!`);
+        this._broadcast({ type: 'state_update', state: this._serialize() });
+      } else if (skill === 'pump') {
+        owned.sort((a, b) => (r.prices[b.id]?.price || 0) - (r.prices[a.id]?.price || 0));
+        const target = owned[0];
+        const pr = r.prices[target.id];
+        const next = Math.min(22.0, Number((pr.price + 3.0).toFixed(1)));
+        pr.delta = Number((next - pr.price).toFixed(1));
+        pr.price = next;
+        p.skills.pump--;
+        this._pushLog(`📈 ${p.name}님이 [${target.name}] 땅값 펌핑 (+${pr.delta.toFixed(1)}억)!`);
+        this._broadcast({ type: 'state_update', state: this._serialize() });
+      }
     }
 
     _broadcast(msg) {
@@ -220,6 +291,7 @@ window.P2PTransport = (function () {
         r.status = 'finished';
         if (r.pendingTimer) { clearTimeout(r.pendingTimer); r.pendingTimer = null; }
         if (r.marketTimer) { clearInterval(r.marketTimer); r.marketTimer = null; }
+        this._clearTurnTimer();
         this._broadcast({ type: 'game_over', state: this._serialize() });
         return true;
       }
@@ -229,12 +301,19 @@ window.P2PTransport = (function () {
     _advanceTurn(extraTurn = false) {
       const r = this.room;
       if (!r || r.status !== 'playing') return;
+      this._clearTurnTimer();
       if (!extraTurn) {
         r.totalTurns++;
         if (this._checkEnd()) return;
         r.turnIndex = (r.turnIndex + 1) % r.players.length;
       } else {
         if (this._checkEnd()) return;
+      }
+
+      for (const reg of window.DaeguMap.REGIONS) {
+        if (r.regions[reg.id].owner === r.turnIndex && r.regions[reg.id].shield) {
+          r.regions[reg.id].shield = false;
+        }
       }
 
       if (!extraTurn && r.totalTurns > 0 && r.totalTurns % 6 === 0 && !r.activeChallenge) {
@@ -255,6 +334,7 @@ window.P2PTransport = (function () {
         }
       }
 
+      this._startTurnTimer();
       this._broadcast({ type: 'state_update', state: this._serialize() });
       this._scheduleBotIfNeeded();
     }
@@ -288,6 +368,8 @@ window.P2PTransport = (function () {
 
       r.regions[regionId].owner = winnerIdx;
       r.regions[regionId].special = null;
+      r.regions[regionId].shield = false;
+      this._awardStreak(winnerIdx);
 
       if (special === 'bomb') {
         let blasted = 0;
@@ -329,12 +411,16 @@ window.P2PTransport = (function () {
       const meta = window.DaeguMap.REGION_MAP[regionId];
 
       if (cell.owner === -1 && !cell.special) {
+        this._clearTurnTimer();
         cell.owner = pIdx;
+        this._awardStreak(pIdx);
         const enc = window.DaeguMap.applyEncirclement(r.regions, pIdx);
         this._pushLog(`${actor.name}님이 [${meta.name}] 점령${enc.length ? ` + 포위 ${enc.length}곳!` : ''}`);
         this._advanceTurn(false);
         return;
       }
+
+      this._clearTurnTimer();
 
       const isEnemy = cell.owner !== -1 && cell.owner !== pIdx;
       const defender = isEnemy ? r.players[cell.owner] : null;
@@ -506,12 +592,18 @@ window.P2PTransport = (function () {
           this._broadcast({ type: 'market_update', headline, state: this._serialize() });
         }, 5500);
         this._pushLog('🗺️ 대구 부동산 영토전 시작! 땅값이 5초마다 실시간 변동됩니다.');
+        r.players.forEach((p) => { p.streak = 0; p.skills = { shield: 0, pump: 0 }; });
+        this._startTurnTimer();
         this._broadcast({ type: 'game_start', state: this._serialize() });
         this._scheduleBotIfNeeded();
         return;
       }
       if (msg.type === 'select_tile') {
         this._selectRegion(me.index, String(msg.regionId || ''));
+        return;
+      }
+      if (msg.type === 'use_skill') {
+        this._useSkill(me.index, String(msg.skill || ''));
         return;
       }
       if (msg.type === 'challenge_submit') {

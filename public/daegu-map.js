@@ -530,6 +530,7 @@
         id: r.id,
         owner: startIdx,
         base: startIdx !== -1,
+        shield: false,
         special: startIdx !== -1 ? null : r.defaultSpecial,
       };
     });
@@ -542,6 +543,7 @@
     if (!cell || !meta) return false;
     if (cell.owner === playerIndex) return false;
     if (cell.base && cell.owner !== -1) return false;
+    if (cell.shield && cell.owner !== -1) return false;
     return meta.neighbors.some((nId) => regionState[nId] && regionState[nId].owner === playerIndex);
   }
 
@@ -679,14 +681,39 @@
     return headline;
   }
 
+  // ---------------- Daegu Subway & District Synergy Sets ----------------
+  const SYNERGY_SETS = [
+    { id: 'suseong_trio', name: '수성구 트리오', icon: '💎', bonus: 0.30, ids: ['beomeo', 'suseong', 'suseongmot'] },
+    { id: 'line1',        name: '1호선 핵심축',  icon: '🚇', bonus: 0.35, ids: ['wolseong', 'daemyeong', 'junggu', 'dongdaegu', 'ansim'] },
+    { id: 'line2',        name: '2호선 핵심축',  icon: '🟢', bonus: 0.35, ids: ['seongseo', 'duryu', 'junggu', 'beomeo', 'siji'] },
+    { id: 'north_heal',   name: '북부 힐링벨트', icon: '🌿', bonus: 0.30, ids: ['chilgok', 'mutae', 'palgong', 'bullo'] },
+    { id: 'dalseong_belt',name: '달성 테크노벨트',icon: '🏭', bonus: 0.30, ids: ['hwawon', 'nongong', 'hyeonpung'] },
+  ];
+
+  function getActiveSynergies(regionState, playerIndex) {
+    if (!regionState) return [];
+    return SYNERGY_SETS.filter((set) => set.ids.every((id) => regionState[id] && regionState[id].owner === playerIndex));
+  }
+
   function calcAssets(regionState, prices, playerCount) {
     const assets = Array(playerCount).fill(0);
     if (!regionState || !prices) return assets;
-    for (const r of REGIONS) {
-      const o = regionState[r.id].owner;
-      if (o >= 0 && o < playerCount && prices[r.id]) {
-        assets[o] = Number((assets[o] + prices[r.id].price).toFixed(1));
+    for (let pIdx = 0; pIdx < playerCount; pIdx++) {
+      const activeSets = getActiveSynergies(regionState, pIdx);
+      const bonusMap = {};
+      activeSets.forEach((s) => {
+        s.ids.forEach((id) => {
+          bonusMap[id] = Math.max(bonusMap[id] || 0, s.bonus);
+        });
+      });
+      let sum = 0;
+      for (const r of REGIONS) {
+        if (regionState[r.id].owner === pIdx && prices[r.id]) {
+          const mult = 1 + (bonusMap[r.id] || 0);
+          sum += prices[r.id].price * mult;
+        }
       }
+      assets[pIdx] = Number(sum.toFixed(1));
     }
     return assets;
   }
@@ -695,6 +722,7 @@
     REGIONS,
     REGION_MAP,
     TOTAL: REGIONS.length,
+    SYNERGY_SETS,
     getStartRegionIds,
     createInitialState,
     isValidMove,
@@ -704,6 +732,7 @@
     countTerritories,
     createInitialPrices,
     tickMarketPrices,
+    getActiveSynergies,
     calcAssets,
   };
 });

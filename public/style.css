@@ -697,6 +697,110 @@ input[type="text"]:focus {
   gap: 8px;
 }
 
+.turn-timer-pill {
+  font-family: var(--font-num);
+  font-size: 13px;
+  font-weight: 900;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 2px solid var(--border);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.turn-timer-pill.urgent {
+  background: #ff5449;
+  color: #fff;
+  animation: comboBounce 0.45s ease infinite alternate;
+}
+
+.skill-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 13px;
+  padding: 6px 10px;
+}
+
+.skill-hint {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.skill-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.skill-btn {
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 var(--border);
+  transition: transform 0.08s ease, opacity 0.15s ease;
+}
+
+.skill-btn.shield-btn { background: #2b7fff; color: #fff; }
+.skill-btn.pump-btn { background: #ff5449; color: #fff; }
+.skill-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+  box-shadow: none;
+  transform: none;
+}
+.skill-btn:not(:disabled):active { transform: translateY(2px); box-shadow: 0 0.5px 0 var(--border); }
+
+.synergy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.syn-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 2px solid var(--border-light);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.syn-card.syn-done {
+  border-color: #14b87a;
+  background: rgba(20, 184, 122, 0.14);
+}
+
+.syn-card small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.syn-badge-inline {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(20, 184, 122, 0.18);
+  color: #059669;
+  margin-top: 4px;
+  margin-right: 4px;
+}
+
 .combo-pill {
   font-family: var(--font-display);
   font-size: 13px;

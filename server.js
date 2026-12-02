@@ -167,6 +167,7 @@ function serializeRoom(room) {
     turnIndex: room.turnIndex,
     totalTurns: room.totalTurns,
     maxTotalTurns: room.maxTotalTurns,
+    turnDeadline: room.turnDeadline || null,
     regions: room.regions,
     prices: room.prices,
     players: room.players.map((p, idx) => ({
@@ -178,9 +179,79 @@ function serializeRoom(room) {
       emoji: PLAYER_THEMES[idx].emoji,
       tiles: counts[idx] || 0,
       assets: assets[idx] || 0,
+      streak: p.streak || 0,
+      skills: p.skills || { shield: 0, pump: 0 },
+      synergies: room.regions ? DaeguMap.getActiveSynergies(room.regions, idx).map((s) => ({ id: s.id, name: s.name, icon: s.icon, bonus: s.bonus })) : [],
     })),
     log: room.log.slice(-10),
   };
+}
+
+function clearTurnTimer(room) {
+  if (room.turnTimer) { clearTimeout(room.turnTimer); room.turnTimer = null; }
+  room.turnDeadline = null;
+}
+
+function startTurnTimer(room) {
+  clearTurnTimer(room);
+  if (room.status !== 'playing' || room.activeChallenge) return;
+  const active = room.players[room.turnIndex];
+  if (!active || active.isBot) return;
+  room.turnDeadline = Date.now() + 15000;
+  room.turnTimer = setTimeout(() => {
+    if (room.status !== 'playing' || room.activeChallenge) return;
+    pushLog(room, `⏱️ ${active.name}님 15초 초과로 턴이 넘어갑니다!`);
+    advanceTurn(room, false);
+  }, 15000);
+}
+
+function awardStreak(room, pIdx) {
+  const p = room.players[pIdx];
+  if (!p) return;
+  if (!p.skills) p.skills = { shield: 0, pump: 0 };
+  p.streak = (p.streak || 0) + 1;
+  if (p.streak >= 3) {
+    p.streak = 0;
+    const grantShield = (p.skills.shield <= p.skills.pump);
+    if (grantShield) {
+      p.skills.shield++;
+      pushLog(room, `⚡ ${p.name}님 3연속 콤보! [🛡️ 방어막] 스킬 획득!`);
+    } else {
+      p.skills.pump++;
+      pushLog(room, `⚡ ${p.name}님 3연속 콤보! [📈 땅값 펌핑] 스킬 획득!`);
+    }
+  }
+}
+
+function handleUseSkill(room, pIdx, skill) {
+  if (room.status !== 'playing' || room.activeChallenge) return;
+  if (room.turnIndex !== pIdx) return;
+  const p = room.players[pIdx];
+  if (!p || !p.skills || (p.skills[skill] || 0) <= 0) return;
+
+  const owned = DaeguMap.REGIONS.filter((r) => room.regions[r.id].owner === pIdx);
+  if (!owned.length) return;
+
+  if (skill === 'shield') {
+    const candidates = owned.filter((r) => !room.regions[r.id].base && !room.regions[r.id].shield);
+    if (!candidates.length) return;
+    candidates.sort((a, b) => (room.prices[b.id]?.price || 0) - (room.prices[a.id]?.price || 0));
+    const target = candidates[0];
+    room.regions[target.id].shield = true;
+    p.skills.shield--;
+    pushLog(room, `🛡️ ${p.name}님이 [${target.name}]에 1턴 방어막 발동!`);
+    broadcastRoom(room, { type: 'state_update', state: serializeRoom(room) });
+  } else if (skill === 'pump') {
+    owned.sort((a, b) => (room.prices[b.id]?.price || 0) - (room.prices[a.id]?.price || 0));
+    const target = owned[0];
+    const pr = room.prices[target.id];
+    const next = Math.min(22.0, Number((pr.price + 3.0).toFixed(1)));
+    pr.delta = Number((next - pr.price).toFixed(1));
+    pr.price = next;
+    p.skills.pump--;
+    pushLog(room, `📈 ${p.name}님이 [${target.name}] 땅값 펌핑 (+${pr.delta.toFixed(1)}억)!`);
+    broadcastRoom(room, { type: 'state_update', state: serializeRoom(room) });
+  }
 }
 
 function pushLog(room, text) {
@@ -195,6 +266,7 @@ function checkGameEnd(room) {
     room.status = 'finished';
     if (room.pendingTimer) { clearTimeout(room.pendingTimer); room.pendingTimer = null; }
     if (room.marketTimer) { clearInterval(room.marketTimer); room.marketTimer = null; }
+    clearTurnTimer(room);
     broadcastRoom(room, { type: 'game_over', state: serializeRoom(room) });
     return true;
   }
@@ -203,12 +275,20 @@ function checkGameEnd(room) {
 
 function advanceTurn(room, extraTurn = false) {
   if (room.status !== 'playing') return;
+  clearTurnTimer(room);
   if (!extraTurn) {
     room.totalTurns++;
     if (checkGameEnd(room)) return;
     room.turnIndex = (room.turnIndex + 1) % room.players.length;
   } else {
     if (checkGameEnd(room)) return;
+  }
+
+  // Expire shields belonging to the player whose turn just started
+  for (const r of DaeguMap.REGIONS) {
+    if (room.regions[r.id].owner === room.turnIndex && room.regions[r.id].shield) {
+      room.regions[r.id].shield = false;
+    }
   }
 
   if (!extraTurn && room.totalTurns > 0 && room.totalTurns % 6 === 0 && !room.activeChallenge) {
@@ -229,6 +309,7 @@ function advanceTurn(room, extraTurn = false) {
     }
   }
 
+  startTurnTimer(room);
   broadcastRoom(room, { type: 'state_update', state: serializeRoom(room) });
   scheduleBotIfNeeded(room);
 }
@@ -261,6 +342,8 @@ function applyCaptureSuccess(room, winnerIndex, regionId, special) {
 
   room.regions[regionId].owner = winnerIndex;
   room.regions[regionId].special = null;
+  room.regions[regionId].shield = false;
+  awardStreak(room, winnerIndex);
 
   if (special === 'bomb') {
     let blasted = 0;
@@ -303,12 +386,16 @@ function handleSelectRegion(room, playerIndex, regionId) {
   const meta = DaeguMap.REGION_MAP[regionId];
 
   if (cell.owner === -1 && !cell.special) {
+    clearTurnTimer(room);
     cell.owner = playerIndex;
+    awardStreak(room, playerIndex);
     const enc = DaeguMap.applyEncirclement(room.regions, playerIndex);
     pushLog(room, `${actor.name}님이 [${meta.name}] 점령${enc.length ? ` + 포위 ${enc.length}곳!` : ''}`);
     advanceTurn(room, false);
     return;
   }
+
+  clearTurnTimer(room);
 
   const isEnemy = cell.owner !== -1 && cell.owner !== playerIndex;
   const defender = isEnemy ? room.players[cell.owner] : null;
@@ -534,6 +621,8 @@ function handleWSMessage(client, msg) {
       broadcastRoom(room, { type: 'market_update', headline, state: serializeRoom(room) });
     }, 5500);
     pushLog(room, '🗺️ 대구 부동산 영토전 시작! 땅값이 5초마다 실시간 변동됩니다.');
+    room.players.forEach((p) => { p.streak = 0; p.skills = { shield: 0, pump: 0 }; });
+    startTurnTimer(room);
     broadcastRoom(room, { type: 'game_start', state: serializeRoom(room) });
     scheduleBotIfNeeded(room);
     return;
@@ -541,6 +630,11 @@ function handleWSMessage(client, msg) {
 
   if (msg.type === 'select_tile') {
     handleSelectRegion(room, me.index, String(msg.regionId || ''));
+    return;
+  }
+
+  if (msg.type === 'use_skill') {
+    handleUseSkill(room, me.index, String(msg.skill || ''));
     return;
   }
 
@@ -602,6 +696,7 @@ function handleWSClose(client) {
   if (remainingHumans.length === 0) {
     if (room.pendingTimer) clearTimeout(room.pendingTimer);
     if (room.marketTimer) clearInterval(room.marketTimer);
+    clearTurnTimer(room);
     rooms.delete(room.code);
   } else {
     broadcastRoom(room, { type: 'room_update', state: serializeRoom(room) });

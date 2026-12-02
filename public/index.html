@@ -236,6 +236,7 @@
                 <span class="turn-chip" id="hud-turn-dot"></span>
                 <span id="hud-turn-text">내 턴</span>
               </div>
+              <span class="turn-timer-pill hidden" id="turn-timer-pill">⏱️ 15s</span>
               <span class="combo-pill hidden" id="combo-pill">🔥 2연속!</span>
             </div>
             <div class="hud-right">
@@ -247,6 +248,15 @@
           <!-- Live Territory Tug-of-War Bar -->
           <div class="tug-wrap">
             <div class="tug-bar" id="tug-bar"></div>
+          </div>
+
+          <!-- 3-Combo Skill Bar -->
+          <div class="skill-bar" id="skill-bar">
+            <span class="skill-hint" id="skill-hint">⚡ 3연속 점령 시 필살기 획득!</span>
+            <div class="skill-btns">
+              <button class="skill-btn shield-btn" id="btn-skill-shield" disabled>🛡️ 방어막 <b id="cnt-shield">0</b></button>
+              <button class="skill-btn pump-btn" id="btn-skill-pump" disabled>📈 +3억 펌핑 <b id="cnt-pump">0</b></button>
+            </div>
           </div>
 
           <!-- Mobile Compact Players -->
@@ -295,7 +305,7 @@
             <div class="side-tabs" role="tablist">
               <button class="side-tab active" data-sidetab="rank">자산 순위</button>
               <button class="side-tab" data-sidetab="market">시세표</button>
-              <button class="side-tab" data-sidetab="landmarks">랜드마크</button>
+              <button class="side-tab" data-sidetab="landmarks">시너지</button>
               <button class="side-tab" data-sidetab="log">기록</button>
             </div>
             <span class="room-pill hidden" id="side-room-tag"></span>
@@ -311,9 +321,10 @@
               <div class="market-list" id="market-list"></div>
             </div>
 
-            <!-- Side Tab 3: Daegu Landmarks -->
+            <!-- Side Tab 3: Daegu Synergies & Landmarks -->
             <div id="sidetab-landmarks" class="side-tab-panel">
-              <div class="landmark-list" id="landmark-list"></div>
+              <div class="synergy-list" id="synergy-list"></div>
+              <div class="landmark-list" id="landmark-list" style="margin-top:10px;"></div>
             </div>
 
             <!-- Side Tab 4: Battle Log -->

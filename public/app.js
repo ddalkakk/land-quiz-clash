@@ -17,6 +17,7 @@
   let prevRegionOwners = null;
   let botTimer = null;
   let localMarketTimer = null;
+  let turnHudTimer = null;
   let lastConfig = null;
   let comboCount = 0;
 
@@ -548,6 +549,57 @@
     });
   });
 
+  function useLocalSkill(skill) {
+    const state = localState;
+    if (!state || state.busy || state.finished) return;
+    const p = state.players[state.turnIndex];
+    if (!p || p.isBot || !p.skills || (p.skills[skill] || 0) <= 0) return;
+
+    const owned = window.DaeguMap.REGIONS.filter((r) => state.regions[r.id].owner === p.index);
+    if (!owned.length) return;
+
+    if (skill === 'shield') {
+      const candidates = owned.filter((r) => !state.regions[r.id].base && !state.regions[r.id].shield);
+      if (!candidates.length) return showToast('🛡️ 방어막을 걸 수 있는 일반 영토가 없습니다!');
+      candidates.sort((a, b) => (state.prices[b.id]?.price || 0) - (state.prices[a.id]?.price || 0));
+      const target = candidates[0];
+      state.regions[target.id].shield = true;
+      p.skills.shield--;
+      window.SoundFX.success();
+      haptic([15, 25, 20]);
+      spawnShockwave(target.cx, target.cy, '#2B7FFF');
+      spawnCallout(target.cx, target.cy, `🛡️ ${target.name} 보호!`);
+      pushLocalLog(state, `🛡️ ${p.name}님이 [${target.name}]에 1턴 방어막 발동!`);
+      renderGame(state);
+    } else if (skill === 'pump') {
+      owned.sort((a, b) => (state.prices[b.id]?.price || 0) - (state.prices[a.id]?.price || 0));
+      const target = owned[0];
+      const pr = state.prices[target.id];
+      const next = Math.min(22.0, Number((pr.price + 3.0).toFixed(1)));
+      pr.delta = Number((next - pr.price).toFixed(1));
+      pr.price = next;
+      p.skills.pump--;
+      recountLocalTiles(state);
+      window.SoundFX.success();
+      haptic([20, 25, 35]);
+      spawnShockwave(target.cx, target.cy, '#FF5449');
+      spawnRegionBurst(target.cx, target.cy, '#FFB020', 12);
+      spawnCallout(target.cx, target.cy, `📈 ${target.name} +${pr.delta.toFixed(1)}억!`);
+      pushLocalLog(state, `📈 ${p.name}님이 [${target.name}] 땅값 펌핑 (+${pr.delta.toFixed(1)}억)!`);
+      renderGame(state);
+    }
+  }
+
+  $('btn-skill-shield').addEventListener('click', () => {
+    if (mode === 'online') sendWS({ type: 'use_skill', skill: 'shield' });
+    else useLocalSkill('shield');
+  });
+
+  $('btn-skill-pump').addEventListener('click', () => {
+    if (mode === 'online') sendWS({ type: 'use_skill', skill: 'pump' });
+    else useLocalSkill('pump');
+  });
+
   // ---------------- Local Game Engine (Daegu Map) ----------------
   function recountLocalTiles(state) {
     const counts = window.DaeguMap.countTerritories(state.regions, state.players.length);
@@ -555,7 +607,26 @@
     state.players.forEach((p, idx) => {
       p.tiles = counts[idx] || 0;
       p.assets = assets[idx] || 0;
+      p.synergies = window.DaeguMap.getActiveSynergies(state.regions, idx);
     });
+  }
+
+  function awardLocalStreak(state, pIdx) {
+    const p = state.players[pIdx];
+    if (!p || p.isBot) return;
+    if (!p.skills) p.skills = { shield: 0, pump: 0 };
+    p.streak = (p.streak || 0) + 1;
+    updateCombo(p.streak);
+    if (p.streak >= 3) {
+      p.streak = 0;
+      if (p.skills.shield <= p.skills.pump) {
+        p.skills.shield++;
+        pushLocalLog(state, `⚡ ${p.name}님 3연속 콤보! [🛡️ 방어막] 스킬 획득!`);
+      } else {
+        p.skills.pump++;
+        pushLocalLog(state, `⚡ ${p.name}님 3연속 콤보! [📈 +3억 펌핑] 스킬 획득!`);
+      }
+    }
   }
 
   function pushLocalLog(state, text) {
@@ -581,6 +652,9 @@
       emoji: PLAYER_THEMES[idx].emoji,
       tiles: 1,
       assets: 0,
+      streak: 0,
+      skills: { shield: 0, pump: 0 },
+      synergies: [],
     }));
 
     localState = {
@@ -652,8 +726,9 @@
 
     state.regions[regionId].owner = winnerIdx;
     state.regions[regionId].special = null;
+    state.regions[regionId].shield = false;
 
-    if (!actor.isBot) updateCombo(comboCount + 1);
+    if (!actor.isBot) awardLocalStreak(state, winnerIdx);
 
     if (special === 'bomb') {
       window.SoundFX.bomb();
@@ -698,6 +773,12 @@
     if (!extraTurn) {
       state.totalTurns++;
       state.turnIndex = (state.turnIndex + 1) % state.players.length;
+    }
+    // Expire shields owned by the player whose turn just began
+    for (const r of window.DaeguMap.REGIONS) {
+      if (state.regions[r.id].owner === state.turnIndex && state.regions[r.id].shield) {
+        state.regions[r.id].shield = false;
+      }
     }
     recountLocalTiles(state);
     renderGame(state);
@@ -767,7 +848,7 @@
       window.SoundFX.capture();
       haptic(16);
       cell.owner = actor.index;
-      updateCombo(comboCount + 1);
+      awardLocalStreak(state, actor.index);
       const enc = window.DaeguMap.applyEncirclement(state.regions, actor.index);
       recountLocalTiles(state);
       pushLocalLog(state, `${actor.emoji} ${actor.name}님이 [${meta.name}] 점령${enc.length ? ` + 포위 ${enc.length}곳!` : ''}`);
@@ -1128,6 +1209,35 @@
 
     if (!isMarketTick && state.log && state.log.length) showToast(state.log[state.log.length - 1].text);
 
+    // 15s Online Turn Timer HUD
+    const timerPill = $('turn-timer-pill');
+    if (turnHudTimer) { clearInterval(turnHudTimer); turnHudTimer = null; }
+    if (mode === 'online' && state.turnDeadline) {
+      const updateTimerPill = () => {
+        const sec = Math.max(0, Math.ceil((state.turnDeadline - Date.now()) / 1000));
+        timerPill.textContent = `⏱️ ${sec}s`;
+        timerPill.classList.toggle('urgent', sec <= 5);
+        timerPill.classList.remove('hidden');
+      };
+      updateTimerPill();
+      turnHudTimer = setInterval(updateTimerPill, 250);
+    } else if (timerPill) {
+      timerPill.classList.add('hidden');
+    }
+
+    // 3-Combo Skill Bar Update
+    const myPlayer = mode === 'online' ? state.players[myOnlineIndex] : state.players[state.turnIndex];
+    const mySkills = (myPlayer && myPlayer.skills) || { shield: 0, pump: 0 };
+    const canUseSkill = isMyTurn && myPlayer && !myPlayer.isBot;
+    $('cnt-shield').textContent = String(mySkills.shield || 0);
+    $('cnt-pump').textContent = String(mySkills.pump || 0);
+    $('btn-skill-shield').disabled = !(canUseSkill && (mySkills.shield || 0) > 0);
+    $('btn-skill-pump').disabled = !(canUseSkill && (mySkills.pump || 0) > 0);
+    $('skill-hint').textContent =
+      (mySkills.shield || 0) + (mySkills.pump || 0) > 0
+        ? '⚡ 필살기 준비 완료! (턴 소모 없음)'
+        : `⚡ 3연속 점령 시 필살기 (${myPlayer?.streak || 0}/3)`;
+
     // Tug-of-War Bar (based on live total land assets!)
     const tugBar = $('tug-bar');
     if (tugBar) {
@@ -1159,6 +1269,9 @@
     const maxAsset = Math.max(10, ...state.players.map((p) => p.assets || 0));
     state.players.slice().sort((a, b) => (b.assets || 0) - (a.assets || 0)).forEach((p) => {
       const pct = Math.min(100, Math.round(((p.assets || 0) / maxAsset) * 100));
+      const synHtml = (p.synergies || [])
+        .map((s) => `<span class="syn-badge-inline">${s.icon} ${s.name} +${Math.round(s.bonus * 100)}%</span>`)
+        .join('');
       const row = document.createElement('div');
       row.className = `score-row${p.index === state.turnIndex ? ' active-turn' : ''}`;
       row.innerHTML = `
@@ -1168,9 +1281,26 @@
         </div>
         <div class="score-bar-bg">
           <div class="score-bar-fill" style="width:${pct}%; background:${p.color}"></div>
-        </div>`;
+        </div>
+        ${synHtml ? `<div>${synHtml}</div>` : ''}`;
       dScores.appendChild(row);
     });
+
+    // Synergy Tracker List in "시너지" Tab
+    const synList = $('synergy-list');
+    if (synList) {
+      synList.innerHTML = '';
+      const viewerIdx = mode === 'online' ? myOnlineIndex : 0;
+      Daegu.SYNERGY_SETS.forEach((set) => {
+        const ownedCnt = set.ids.filter((id) => state.regions[id] && state.regions[id].owner === viewerIdx).length;
+        const done = ownedCnt === set.ids.length;
+        const names = set.ids.map((id) => Daegu.REGION_MAP[id].name.split('·')[0]).join('·');
+        const card = document.createElement('div');
+        card.className = `syn-card${done ? ' syn-done' : ''}`;
+        card.innerHTML = `<div><strong>${set.icon} ${set.name} (+${Math.round(set.bonus * 100)}%)</strong><small>${names}</small></div><span>${done ? '✅ 발동!' : `${ownedCnt}/${set.ids.length}`}</span>`;
+        synList.appendChild(card);
+      });
+    }
 
     // Live Market Price List Tab
     const mkList = $('market-list');
@@ -1265,6 +1395,8 @@
 
       const iconChar = cell.base
         ? '👑'
+        : cell.shield
+        ? '🛡️'
         : cell.special === 'gold'
         ? '★'
         : cell.special === 'bomb'
@@ -1400,6 +1532,7 @@
   function quitToHome() {
     if (botTimer) { clearTimeout(botTimer); botTimer = null; }
     if (localMarketTimer) { clearInterval(localMarketTimer); localMarketTimer = null; }
+    if (turnHudTimer) { clearInterval(turnHudTimer); turnHudTimer = null; }
     window.MissionModal.close();
     $('gameover-overlay').classList.add('hidden');
     if (ws) { try { ws.close(); } catch (_) {} ws = null; }
