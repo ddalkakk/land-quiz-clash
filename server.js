@@ -547,6 +547,7 @@ function handleWSMessage(client, msg) {
   if (msg.type === 'challenge_submit') {
     const ac = room.activeChallenge;
     if (!ac || ac.results.has(me.index)) return;
+    if (msg.challengeId && ac.challenge && ac.challenge.id !== msg.challengeId) return;
     const timeMs = Math.max(150, Math.min(ac.challenge.timeLimitMs, Number(msg.timeMs) || (Date.now() - ac.startedAt)));
     ac.results.set(me.index, { success: Boolean(msg.success), timeMs });
     if (ac.mode === 'special') resolveActiveChallenge(room);
@@ -587,6 +588,12 @@ function handleWSClose(client) {
       p.client = null;
       p.name = `${p.name} (AI)`;
       pushLog(room, `${p.name}로 전환되었습니다.`);
+      if (room.activeChallenge && !room.activeChallenge.results.has(p.index)) {
+        room.activeChallenge.results.set(p.index, { success: false, timeMs: 99999 });
+        const ac = room.activeChallenge;
+        const remHumans = (ac.participants || room.players.map((pl) => pl.index)).filter((i) => !room.players[i].isBot);
+        if (remHumans.every((i) => ac.results.has(i))) resolveActiveChallenge(room);
+      }
       if (room.status === 'playing') scheduleBotIfNeeded(room);
     }
   }

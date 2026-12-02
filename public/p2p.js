@@ -114,6 +114,12 @@ window.P2PTransport = (function () {
             p.conn = null;
             p.name = `${p.name} (AI)`;
             this._pushLog(`${p.name}로 전환되었습니다.`);
+            if (this.room.activeChallenge && !this.room.activeChallenge.results.has(p.index)) {
+              this.room.activeChallenge.results.set(p.index, { success: false, timeMs: 99999 });
+              const ac = this.room.activeChallenge;
+              const remHumans = (ac.participants || this.room.players.map((pl) => pl.index)).filter((i) => !this.room.players[i].isBot);
+              if (remHumans.every((i) => ac.results.has(i))) this._resolveChallenge();
+            }
             this._scheduleBotIfNeeded();
           }
           this._broadcast({ type: 'room_update', state: this._serialize() });
@@ -511,6 +517,7 @@ window.P2PTransport = (function () {
       if (msg.type === 'challenge_submit') {
         const ac = r.activeChallenge;
         if (!ac || ac.results.has(me.index)) return;
+        if (msg.challengeId && ac.challenge && ac.challenge.id !== msg.challengeId) return;
         const timeMs = Math.max(150, Math.min(ac.challenge.timeLimitMs, Number(msg.timeMs) || (Date.now() - ac.startedAt)));
         ac.results.set(me.index, { success: Boolean(msg.success), timeMs });
         if (ac.mode === 'special') this._resolveChallenge();

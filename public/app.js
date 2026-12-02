@@ -24,6 +24,10 @@
   const VIEW_DOWNTOWN = { x: 185, y: 130, w: 280, h: 280 };
   let mapView = { ...VIEW_FULL };
   let justDragged = false;
+  let modalCloseTimer = null;
+  let onlineClickLock = false;
+  let onlineClickLockTimer = null;
+  let activeChallengeId = null;
 
   function clampView(v) {
     const w = Math.max(180, Math.min(600, v.w));
@@ -90,7 +94,7 @@
       const dx = e.clientX - startClientX;
       const dy = e.clientY - startClientY;
       movedDist = Math.hypot(dx, dy);
-      if (movedDist >= 5) {
+      if (movedDist >= 10) {
         const rect = svg.getBoundingClientRect();
         const scaleX = mapView.w / rect.width;
         const scaleY = mapView.h / rect.height;
@@ -98,14 +102,24 @@
       }
     });
 
+    function resetDragState() {
+      dragging = false;
+      pinchStartDist = 0;
+      svg.classList.remove('panning');
+    }
+
     window.addEventListener('mouseup', () => {
       if (!dragging) return;
-      dragging = false;
-      svg.classList.remove('panning');
-      if (movedDist >= 6) {
+      resetDragState();
+      if (movedDist >= 10) {
         justDragged = true;
-        setTimeout(() => (justDragged = false), 80);
+        setTimeout(() => (justDragged = false), 70);
       }
+    });
+
+    window.addEventListener('blur', () => {
+      resetDragState();
+      justDragged = false;
     });
 
     // Mouse wheel zoom
@@ -145,7 +159,7 @@
         const dx = e.touches[0].clientX - startClientX;
         const dy = e.touches[0].clientY - startClientY;
         movedDist = Math.hypot(dx, dy);
-        if (movedDist >= 6) {
+        if (movedDist >= 10) {
           e.preventDefault();
           const rect = svg.getBoundingClientRect();
           applyMapView({
@@ -159,12 +173,16 @@
     }, { passive: false });
 
     svg.addEventListener('touchend', () => {
-      if (dragging && movedDist >= 6) {
+      if (dragging && movedDist >= 10) {
         justDragged = true;
-        setTimeout(() => (justDragged = false), 100);
+        setTimeout(() => (justDragged = false), 80);
       }
-      dragging = false;
-      pinchStartDist = 0;
+      resetDragState();
+    });
+
+    svg.addEventListener('touchcancel', () => {
+      resetDragState();
+      justDragged = false;
     });
   }
 
@@ -948,8 +966,14 @@
   $('btn-lobby-start').addEventListener('click', () => sendWS({ type: 'start_game' }));
   $('btn-leave-lobby').addEventListener('click', () => quitToHome());
 
+  function clearOnlineClickLock() {
+    onlineClickLock = false;
+    if (onlineClickLockTimer) { clearTimeout(onlineClickLockTimer); onlineClickLockTimer = null; }
+  }
+
   function handleOnlineMsg(msg) {
     if (msg.type === 'error') {
+      clearOnlineClickLock();
       setOnlineError(msg.message);
       showToast(`⚠️ ${msg.message}`);
       return;
@@ -969,9 +993,12 @@
       return;
     }
     if (msg.type === 'game_start') {
+      clearOnlineClickLock();
+      if (modalCloseTimer) { clearTimeout(modalCloseTimer); modalCloseTimer = null; }
       onlineState = msg.state;
       prevRegionOwners = null;
       updateCombo(0);
+      applyMapView(VIEW_FULL);
       $('side-room-tag').textContent = `방 ${onlineState.code}`;
       $('side-room-tag').classList.remove('hidden');
       $('gameover-overlay').classList.add('hidden');
@@ -980,6 +1007,7 @@
       return;
     }
     if (msg.type === 'state_update') {
+      clearOnlineClickLock();
       onlineState = msg.state;
       window.SoundFX.capture();
       renderGame(onlineState);
@@ -992,6 +1020,10 @@
       return;
     }
     if (msg.type === 'challenge_start') {
+      clearOnlineClickLock();
+      // CRITICAL: cancel any pending close timer from the previous challenge so it never kills this new modal!
+      if (modalCloseTimer) { clearTimeout(modalCloseTimer); modalCloseTimer = null; }
+      activeChallengeId = msg.challenge ? msg.challenge.id : null;
       if (msg.state) { onlineState = msg.state; renderGame(onlineState); }
       const isParticipant = msg.participants.includes(myOnlineIndex);
       const rName = msg.regionName || '대구';
@@ -1009,6 +1041,7 @@
       else if (msg.special === 'bomb') badgeText = `💣 ${rName} 인접 폭격`;
       else if (msg.special === 'mystery') badgeText = `❓ ${rName} 미스터리`;
 
+      const thisChallengeId = activeChallengeId;
       window.MissionModal.open({
         challenge: msg.challenge,
         badgeText,
@@ -1016,7 +1049,7 @@
         spectator: !isParticipant,
         onComplete: ({ success, timeMs }) => {
           if (!isParticipant) return;
-          sendWS({ type: 'challenge_submit', success, timeMs });
+          sendWS({ type: 'challenge_submit', challengeId: thisChallengeId, success, timeMs });
           if (msg.mode === 'duel' || msg.mode === 'global') {
             window.MissionModal.showWaitingText('상대 결과를 기다리는 중...');
           }
@@ -1025,9 +1058,18 @@
       return;
     }
     if (msg.type === 'challenge_resolved') {
+      clearOnlineClickLock();
       showToast(msg.summary);
       if (msg.state) { onlineState = msg.state; renderGame(onlineState); }
-      setTimeout(() => window.MissionModal.close(), 920);
+      if (modalCloseTimer) clearTimeout(modalCloseTimer);
+      const resolvedId = activeChallengeId;
+      modalCloseTimer = setTimeout(() => {
+        if (activeChallengeId === resolvedId) {
+          window.MissionModal.close();
+          activeChallengeId = null;
+        }
+        modalCloseTimer = null;
+      }, 850);
       return;
     }
     if (msg.type === 'reaction') {
@@ -1035,6 +1077,8 @@
       return;
     }
     if (msg.type === 'game_over') {
+      clearOnlineClickLock();
+      if (modalCloseTimer) { clearTimeout(modalCloseTimer); modalCloseTimer = null; }
       onlineState = msg.state;
       window.MissionModal.close();
       renderGame(onlineState);
@@ -1164,8 +1208,26 @@
       logEl.appendChild(div);
     });
 
-    // Render 28 Daegu SVG Regions (Layer 1: shapes, Layer 2: always-on-top labels!)
+    // Fast in-place price update during market tick! Never wipe/rebuild SVG DOM mid-click!
     const svg = $('daegu-svg');
+    if (isMarketTick && svg.children.length > 0) {
+      if (state.prices) {
+        Daegu.REGIONS.forEach((meta) => {
+          const pr = state.prices[meta.id];
+          const priceEl = svg.querySelector(`[data-price-id="${meta.id}"]`);
+          if (!pr || !priceEl) return;
+          const cell = state.regions[meta.id];
+          const isLightText = cell.owner >= 0 || cell.special === 'bomb' || cell.special === 'mystery';
+          const pCls = pr.delta > 0 ? ' price-up' : pr.delta < 0 ? ' price-down' : isLightText ? ' label-light' : '';
+          const arrow = pr.delta > 0 ? '▲' : pr.delta < 0 ? '▼' : '';
+          priceEl.setAttribute('class', `region-price${pCls}`);
+          priceEl.textContent = `${pr.price.toFixed(1)}억${arrow}`;
+        });
+      }
+      return;
+    }
+
+    // Render 28 Daegu SVG Regions (Layer 1: shapes, Layer 2: always-on-top labels!)
     svg.innerHTML = '';
     const shapesLayer = document.createElementNS(SVG_NS, 'g');
     const labelsLayer = document.createElementNS(SVG_NS, 'g');
@@ -1231,6 +1293,7 @@
       if (state.prices && state.prices[meta.id]) {
         const pr = state.prices[meta.id];
         const priceEl = document.createElementNS(SVG_NS, 'text');
+        priceEl.setAttribute('data-price-id', meta.id);
         priceEl.setAttribute('x', String(meta.cx));
         priceEl.setAttribute('y', String(meta.cy + 12));
         const pCls = pr.delta > 0 ? ' price-up' : pr.delta < 0 ? ' price-down' : isLightText ? ' label-light' : '';
@@ -1250,8 +1313,14 @@
         g.addEventListener('click', () => {
           if (justDragged) return;
           $('map-region-tip').textContent = `[${meta.gu}] ${meta.name} · ${meta.desc}`;
-          if (mode === 'online') sendWS({ type: 'select_tile', regionId: meta.id });
-          else handleLocalRegionClick(meta.id);
+          if (mode === 'online') {
+            if (onlineClickLock) return;
+            onlineClickLock = true;
+            onlineClickLockTimer = setTimeout(() => { onlineClickLock = false; }, 650);
+            sendWS({ type: 'select_tile', regionId: meta.id });
+          } else {
+            handleLocalRegionClick(meta.id);
+          }
         });
       }
 
