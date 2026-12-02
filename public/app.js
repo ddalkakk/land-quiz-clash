@@ -1,10 +1,10 @@
 (function () {
   const GRID_SIZE = 8;
   const PLAYER_THEMES = [
-    { color: '#FF5A5F', dark: '#d63e43', emoji: '🔴' },
-    { color: '#3B82F6', dark: '#2563eb', emoji: '🔵' },
-    { color: '#10B981', dark: '#059669', emoji: '🟢' },
-    { color: '#F59E0B', dark: '#d97706', emoji: '🟡' },
+    { color: '#FF5449', dark: '#C9332A', emoji: '🔴' },
+    { color: '#2B7FFF', dark: '#1A5AC4', emoji: '🔵' },
+    { color: '#14B87A', dark: '#0B8556', emoji: '🟢' },
+    { color: '#FFB020', dark: '#CC8400', emoji: '🟡' },
   ];
 
   // App state
@@ -47,6 +47,64 @@
     setTimeout(() => tag.remove(), 2200);
   }
 
+  function shakeBoard() {
+    const frame = $('board-frame');
+    if (!frame) return;
+    frame.classList.remove('shake');
+    void frame.offsetWidth;
+    frame.classList.add('shake');
+    setTimeout(() => frame.classList.remove('shake'), 340);
+  }
+
+  function spawnTileBurst(r, c, color, count = 8) {
+    const layer = $('fx-layer');
+    if (!layer) return;
+    const cx = ((c + 0.5) / GRID_SIZE) * 100;
+    const cy = ((r + 0.5) / GRID_SIZE) * 100;
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('span');
+      p.className = 'fx-particle';
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+      const dist = 24 + Math.random() * 34;
+      p.style.left = `${cx}%`;
+      p.style.top = `${cy}%`;
+      p.style.background = i % 3 === 0 ? '#ffffff' : color;
+      p.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+      p.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+      p.style.setProperty('--rot', `${Math.round(Math.random() * 360 - 180)}deg`);
+      layer.appendChild(p);
+      setTimeout(() => p.remove(), 650);
+    }
+  }
+
+  function spawnCallout(r, c, text) {
+    const layer = $('fx-layer');
+    if (!layer) return;
+    const el = document.createElement('div');
+    el.className = 'fx-callout';
+    el.textContent = text;
+    el.style.left = `${((c + 0.5) / GRID_SIZE) * 100}%`;
+    el.style.top = `${((r + 0.5) / GRID_SIZE) * 100}%`;
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), 1100);
+  }
+
+  function launchConfetti() {
+    const layer = $('confetti-layer');
+    if (!layer) return;
+    layer.innerHTML = '';
+    const colors = ['#FF5449', '#2B7FFF', '#14B87A', '#FFB020', '#8B5CF6'];
+    for (let i = 0; i < 42; i++) {
+      const piece = document.createElement('span');
+      piece.className = 'confetti-piece';
+      piece.style.left = `${Math.random() * 100}%`;
+      piece.style.background = colors[i % colors.length];
+      piece.style.animationDelay = `${Math.random() * 0.8}s`;
+      piece.style.animationDuration = `${1.8 + Math.random() * 1.1}s`;
+      layer.appendChild(piece);
+    }
+  }
+
   // ---------------- Segmented Controls & Tabs ----------------
   function initSegGroup(id, onChange) {
     const grp = $(id);
@@ -65,10 +123,10 @@
     return active ? active.dataset.val : null;
   }
 
-  document.querySelectorAll('.mode-tab').forEach((tab) => {
+  document.querySelectorAll('.mode-pill').forEach((tab) => {
     tab.addEventListener('click', () => {
-      document.querySelectorAll('.mode-tab').forEach((t) => t.classList.remove('active'));
-      document.querySelectorAll('.mode-card').forEach((c) => c.classList.remove('active'));
+      document.querySelectorAll('.mode-pill').forEach((t) => t.classList.remove('active'));
+      document.querySelectorAll('.deck-panel').forEach((c) => c.classList.remove('active'));
       tab.classList.add('active');
       $(`panel-${tab.dataset.tab}`).classList.add('active');
     });
@@ -776,6 +834,20 @@
       showToast(state.log[state.log.length - 1].text);
     }
 
+    // Live Territory Tug-of-War Bar
+    const tugBar = $('tug-bar');
+    if (tugBar) {
+      tugBar.innerHTML = '';
+      const totalCells = GRID_SIZE * GRID_SIZE;
+      state.players.forEach((p) => {
+        const seg = document.createElement('div');
+        seg.className = 'tug-seg';
+        seg.style.width = `${(p.tiles / totalCells) * 100}%`;
+        seg.style.background = p.color;
+        tugBar.appendChild(seg);
+      });
+    }
+
     // Mobile Score Strip
     const mScores = $('mobile-scores');
     mScores.innerHTML = '';
@@ -821,6 +893,7 @@
     const grid = $('board-grid');
     grid.innerHTML = '';
     const nextOwners = [];
+    const newlyChanged = [];
 
     for (let r = 0; r < GRID_SIZE; r++) {
       nextOwners[r] = [];
@@ -834,13 +907,16 @@
         if (cell.owner >= 0) {
           const theme = PLAYER_THEMES[cell.owner];
           tile.style.backgroundColor = theme.color;
-          tile.style.boxShadow = `0 3px 0 ${theme.dark}`;
+          tile.style.boxShadow = `0 3.5px 0 ${theme.dark}`;
         } else if (cell.special) {
           tile.classList.add(`special-${cell.special}`);
         }
 
-        if (prevBoardOwners && prevBoardOwners[r][c] !== cell.owner) {
+        if (prevBoardOwners && prevBoardOwners[r][c] !== cell.owner && cell.owner >= 0) {
+          const staggerIdx = newlyChanged.length;
           tile.classList.add('pop');
+          tile.style.animationDelay = `${Math.min(staggerIdx * 38, 280)}ms`;
+          newlyChanged.push({ r, c, owner: cell.owner });
         }
 
         // Icons
@@ -865,6 +941,22 @@
 
         grid.appendChild(tile);
       }
+    }
+
+    if (newlyChanged.length > 0) {
+      const first = newlyChanged[0];
+      const theme = PLAYER_THEMES[first.owner];
+      if (newlyChanged.length >= 3) {
+        shakeBoard();
+        spawnCallout(first.r, first.c, `+${newlyChanged.length}칸 대폭발!`);
+      } else if (newlyChanged.length === 2) {
+        spawnCallout(first.r, first.c, `+2칸!`);
+      } else {
+        spawnCallout(first.r, first.c, '+1');
+      }
+      newlyChanged.slice(0, 5).forEach((ch, idx) => {
+        setTimeout(() => spawnTileBurst(ch.r, ch.c, theme.color, newlyChanged.length >= 3 ? 10 : 7), idx * 45);
+      });
     }
     prevBoardOwners = nextOwners;
   }
@@ -906,6 +998,7 @@
 
     $('btn-rematch').classList.toggle('hidden', mode === 'online');
     $('gameover-overlay').classList.remove('hidden');
+    launchConfetti();
   }
 
   $('btn-rematch').addEventListener('click', () => {

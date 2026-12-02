@@ -3,10 +3,10 @@
 window.P2PTransport = (function () {
   const GRID_SIZE = 8;
   const PLAYER_THEMES = [
-    { color: '#FF5A5F', emoji: '🔴' },
-    { color: '#3B82F6', emoji: '🔵' },
-    { color: '#10B981', emoji: '🟢' },
-    { color: '#F59E0B', emoji: '🟡' },
+    { color: '#FF5449', emoji: '🔴' },
+    { color: '#2B7FFF', emoji: '🔵' },
+    { color: '#14B87A', emoji: '🟢' },
+    { color: '#FFB020', emoji: '🟡' },
   ];
 
   function makeCode() {

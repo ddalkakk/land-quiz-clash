@@ -10,10 +10,10 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const GRID_SIZE = 8;
 
 const PLAYER_THEMES = [
-  { color: '#FF5A5F', name: '코랄 레드', emoji: '🔴' },
-  { color: '#3B82F6', name: '일렉트릭 블루', emoji: '🔵' },
-  { color: '#10B981', name: '에메랄드', emoji: '🟢' },
-  { color: '#F59E0B', name: '앰버 골드', emoji: '🟡' },
+  { color: '#FF5449', name: '코랄 레드', emoji: '🔴' },
+  { color: '#2B7FFF', name: '코발트 블루', emoji: '🔵' },
+  { color: '#14B87A', name: '민트 그린', emoji: '🟢' },
+  { color: '#FFB020', name: '골드 옐로우', emoji: '🟡' },
 ];
 
 const MIME_TYPES = {
